@@ -258,8 +258,8 @@ namespace TowerDefence.UI
                 bool canAffordCrystals = MetaProgressionManager.Instance.GetTotalCrystals() >= selectedSkill.crystalCost;
                 
                 string msg = "";
-                if (!canAffordKarma) msg = "Not enough Karma!";
-                else if (!canAffordCrystals) msg = "Not enough Crystals!";
+                if (!canAffordKarma) msg = "Not enough " + StatIcons.Karma;
+                else if (!canAffordCrystals) msg = "Not enough " + StatIcons.Crystal;
                 else
                 {
                     System.Collections.Generic.List<string> missing = new System.Collections.Generic.List<string>();
@@ -330,7 +330,7 @@ namespace TowerDefence.UI
             EnsureFeedbackBanner();
             if (feedbackText == null) return;
             if (feedbackRoot != null) feedbackRoot.SetActive(true);
-            feedbackText.text = message;
+            StatIcons.Set(feedbackText, message);
             feedbackText.color = color;
             feedbackTimer = 3f;
         }

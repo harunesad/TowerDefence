@@ -208,8 +208,15 @@ namespace TowerDefence.UI
             if (rewardText == null) return;
 
             RestoreRewardFont();
-            rewardText.text = statusMsg;
-            CurrencyRowView.Apply(rewardText.transform, lastWonKarma, lastWonCrystals, false);
+            string prize = "";
+            if (lastWonKarma > 0)
+                prize = "+" + lastWonKarma + " " + StatIcons.Karma;
+            else if (lastWonCrystals > 0)
+                prize = "+" + lastWonCrystals + " " + StatIcons.Crystal;
+
+            string body = string.IsNullOrEmpty(prize) ? statusMsg : prize + "\n" + statusMsg;
+            StatIcons.Set(rewardText, body);
+            rewardText.gameObject.SetActive(true);
         }
 
         private void Update()

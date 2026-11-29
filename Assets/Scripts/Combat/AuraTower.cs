@@ -165,7 +165,7 @@ namespace TowerDefence.Combat
             foreach (Collider col in hits)
             {
                 // Skip self Tower component
-                Tower t = col.GetComponent<Tower>();
+                Tower t = col.GetComponentInParent<Tower>();
                 if (t == null || t == myTower) continue;
                 if (t.GetSide() != mySide) continue;
 

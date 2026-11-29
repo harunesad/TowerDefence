@@ -16,6 +16,8 @@ namespace TowerDefence.UI
         public static string Area => Icon("area");
         public static string Aura => Icon("aura");
         public static string Soul => Icon("soul");
+        public static string Karma => Icon("karma");
+        public static string Crystal => Icon("crystal");
         public static string Time => Icon("time");
 
         public static string SpellStrike(TowerDefence.Data.SpellData spell)
@@ -44,7 +46,7 @@ namespace TowerDefence.UI
 
         public static string NotEnough(TowerDefence.Core.Side side)
         {
-            return side == TowerDefence.Core.Side.Light ? "NOT ENOUGH GOLD!" : "NOT ENOUGH SOUL!";
+            return "NOT ENOUGH " + Price(side);
         }
 
         static TMP_SpriteAsset asset;

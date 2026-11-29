@@ -724,7 +724,7 @@ namespace TowerDefence.UI
                 case RingAction.SpecB:
                     return BuildSpecText(1);
                 case RingAction.Sell:
-                    return $"{name}\nSell\n{StatIcons.Gold} {currentTower.GetSellRefund()}";
+                    return $"{name}\nSell\n{StatIcons.Price(data != null ? data.side : currentTower.GetSide())} {currentTower.GetSellRefund()}";
                 case RingAction.Priority:
                     if (currentTower is BarracksTower)
                         return $"{name}\nMove\nChoose a rally point";
@@ -772,7 +772,7 @@ namespace TowerDefence.UI
                 return $"{name}\nLv {currentTower.CurrentLevel}";
 
             int next = currentTower.CurrentLevel + 1;
-            string text = $"{name}\nLv {currentTower.CurrentLevel} > {next}\n{StatIcons.Gold} {data.upgradeCost}\n{StatIcons.Health} {currentTower.HealthForLevel(next):0}";
+            string text = $"{name}\nLv {currentTower.CurrentLevel} > {next}\n{StatIcons.Price(data.side)} {data.upgradeCost}\n{StatIcons.Health} {currentTower.HealthForLevel(next):0}";
 
             if (currentTower is BarracksTower barracks)
             {
@@ -813,15 +813,15 @@ namespace TowerDefence.UI
             TowerData spec = specs[index];
             BarracksTower barracks = spec.prefab != null ? spec.prefab.GetComponent<BarracksTower>() : null;
             if (barracks != null)
-                return $"{spec.towerName}\n{StatIcons.Gold} {spec.cost}\n{StatIcons.Health} {spec.health:0}\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {barracks.respawnDelay:0}s";
+                return $"{spec.towerName}\n{StatIcons.Price(spec.side)} {spec.cost}\n{StatIcons.Health} {spec.health:0}\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {barracks.respawnDelay:0}s";
 
             if (spec.isAuraTower)
             {
                 float scale = spec.AuraLevelScale(currentTower.CurrentLevel + 1);
-                return $"{spec.towerName}\n{StatIcons.Gold} {spec.cost}\n{StatIcons.Health} {spec.health:0}\n{StatIcons.Range} {spec.auraRadius * scale:0.#}\n{StatIcons.AuraBonus(spec.auraDamageBonus * scale, spec.auraFireRateBonus * scale)}";
+                return $"{spec.towerName}\n{StatIcons.Price(spec.side)} {spec.cost}\n{StatIcons.Health} {spec.health:0}\n{StatIcons.Range} {spec.auraRadius * scale:0.#}\n{StatIcons.AuraBonus(spec.auraDamageBonus * scale, spec.auraFireRateBonus * scale)}";
             }
 
-            string text = $"{spec.towerName}\n{StatIcons.Gold} {spec.cost}\n{StatIcons.Damage} {spec.damage:0}\n{StatIcons.Range} {spec.range:0.#}\n{StatIcons.Attack} {spec.fireRate:0.##}/s\n{StatIcons.Health} {spec.health:0}";
+            string text = $"{spec.towerName}\n{StatIcons.Price(spec.side)} {spec.cost}\n{StatIcons.Damage} {spec.damage:0}\n{StatIcons.Range} {spec.range:0.#}\n{StatIcons.Attack} {spec.fireRate:0.##}/s\n{StatIcons.Health} {spec.health:0}";
             if (spec.isArtillery && spec.explosionRadius > 0f)
                 text += $"\n{StatIcons.Area} {spec.explosionRadius:0.#}";
             else if (spec.isSlowTower)

@@ -82,7 +82,7 @@ namespace TowerDefence.UI
             if (showCost)
             {
                 y -= 22;
-                CreateStatRow("CostRow", StatIcons.Gold, data.spawnCost.ToString(), new Vector2(0, y), true);
+                CreateStatRow("CostRow", StatIcons.Price(data.side), data.spawnCost.ToString(), new Vector2(0, y), true);
             }
             RaiseAboveShade(gameObject);
             if (overlayRef != null) RaiseAboveShade(overlayRef);

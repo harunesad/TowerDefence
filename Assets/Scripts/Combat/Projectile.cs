@@ -168,6 +168,7 @@ namespace TowerDefence.Combat
             {
                 if (collider.GetComponent<TowerObstacle>() != null) continue;
                 IDamageable dmg = collider.GetComponentInParent<IDamageable>();
+                if (dmg is Tower) continue;
                 if (dmg != null && dmg.GetSide() == targetSide && !damagedEntities.Contains(dmg))
                 {
                     damagedEntities.Add(dmg);
