@@ -139,9 +139,10 @@ namespace TowerDefence.UI
                     return;
                 }
 
-                if (!CurrencyManager.Instance.CanAfford(SideController.Instance.GetPlayerSide(), spellData.manaCost))
+                Side side = SideController.Instance.GetPlayerSide();
+                if (!CurrencyManager.Instance.CanAfford(side, spellData.manaCost))
                 {
-                    WarningBannerUI.Show("NOT ENOUGH MANA!");
+                    WarningBannerUI.Show(StatIcons.NotEnough(side));
                     return;
                 }
 

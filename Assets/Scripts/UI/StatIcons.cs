@@ -42,6 +42,11 @@ namespace TowerDefence.UI
             return Gold;
         }
 
+        public static string NotEnough(TowerDefence.Core.Side side)
+        {
+            return side == TowerDefence.Core.Side.Light ? "NOT ENOUGH GOLD!" : "NOT ENOUGH SOUL!";
+        }
+
         static TMP_SpriteAsset asset;
 
         static string Icon(string name)

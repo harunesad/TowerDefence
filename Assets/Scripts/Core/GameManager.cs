@@ -30,7 +30,9 @@ namespace TowerDefence.Core
 
         [Header("Warning")]
         [SerializeField] private TMP_FontAsset warningFont;
+        [SerializeField] private GameObject warningBannerPrefab;
         public TMP_FontAsset WarningFont => warningFont;
+        public GameObject WarningBannerPrefab => warningBannerPrefab;
 
         [Header("Audio")]
         [SerializeField] private AudioClip battleBGM;

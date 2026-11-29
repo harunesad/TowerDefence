@@ -87,6 +87,7 @@ namespace TowerDefence.UI
             
             if (detailPanel != null) detailPanel.SetActive(false);
             SetupTreeVisuals();
+            EnsureFeedbackBanner();
         }
 
         public string SelectedSkillId => selectedSkill != null ? selectedSkill.skillID : null;
@@ -326,21 +327,43 @@ namespace TowerDefence.UI
 
         public void ShowFeedback(string message, Color color)
         {
-            if (feedbackText != null)
-            {
-                if (feedbackFont == null) feedbackFont = feedbackText.font;
-                if (color == Color.red && TowerDefence.Core.GameManager.Instance != null && TowerDefence.Core.GameManager.Instance.WarningFont != null)
-                    feedbackText.font = TowerDefence.Core.GameManager.Instance.WarningFont;
-                else if (feedbackFont != null)
-                    feedbackText.font = feedbackFont;
-                feedbackText.text = message;
-                feedbackText.color = color;
-                feedbackTimer = 3f;
-            }
+            EnsureFeedbackBanner();
+            if (feedbackText == null) return;
+            if (feedbackRoot != null) feedbackRoot.SetActive(true);
+            feedbackText.text = message;
+            feedbackText.color = color;
+            feedbackTimer = 3f;
         }
 
+        private GameObject feedbackRoot;
         private float feedbackTimer;
-        private TMP_FontAsset feedbackFont;
+
+        private void EnsureFeedbackBanner()
+        {
+            if (feedbackRoot != null || feedbackText == null) return;
+            GameObject prefab = GameManager.Instance != null ? GameManager.Instance.WarningBannerPrefab : null;
+            if (prefab == null) return;
+
+            RectTransform src = feedbackText.rectTransform;
+            feedbackRoot = Instantiate(prefab, src.parent, false);
+            feedbackRoot.name = "WarningBg";
+            RectTransform dst = feedbackRoot.GetComponent<RectTransform>();
+            dst.anchorMin = src.anchorMin;
+            dst.anchorMax = src.anchorMax;
+            dst.pivot = src.pivot;
+            dst.anchoredPosition = src.anchoredPosition;
+            dst.SetAsLastSibling();
+
+            TextMeshProUGUI child = feedbackRoot.GetComponentInChildren<TextMeshProUGUI>(true);
+            feedbackText.gameObject.SetActive(false);
+            feedbackText = child;
+            if (feedbackText != null) feedbackText.text = "";
+
+            Image background = feedbackRoot.GetComponent<Image>();
+            if (background != null) background.raycastTarget = false;
+            feedbackRoot.SetActive(false);
+        }
+
         private void Update()
         {
             if (backgroundScroller != null)
@@ -354,6 +377,7 @@ namespace TowerDefence.UI
                 if (feedbackTimer <= 0 && feedbackText != null)
                 {
                     feedbackText.text = "";
+                    if (feedbackRoot != null) feedbackRoot.SetActive(false);
                 }
             }
 

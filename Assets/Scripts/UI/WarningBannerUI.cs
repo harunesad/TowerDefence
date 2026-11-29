@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 
 namespace TowerDefence.UI
@@ -12,8 +13,6 @@ namespace TowerDefence.UI
         private TextMeshProUGUI warningText;
         private CanvasGroup canvasGroup;
         private Coroutine activeRoutine;
-        private TMP_FontAsset cinzelFont;
-        private Material warningMaterial;
         private AudioClip warningSFX;
         private AudioClip rewardSFX;
 
@@ -32,7 +31,6 @@ namespace TowerDefence.UI
 
         private void OnDestroy()
         {
-            if (warningMaterial != null) Destroy(warningMaterial);
             if (Instance == this) Instance = null;
         }
 
@@ -44,8 +42,6 @@ namespace TowerDefence.UI
 
         private void LoadResources()
         {
-            if (TowerDefence.Core.GameManager.Instance != null)
-                cinzelFont = TowerDefence.Core.GameManager.Instance.WarningFont;
 #if UNITY_EDITOR
             warningSFX = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/WrongAction.wav");
             rewardSFX = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/GoldCollect.wav");
@@ -54,71 +50,51 @@ namespace TowerDefence.UI
 
         private void BuildUI()
         {
-            // Canvas veya parent kontrolu
             Canvas parentCanvas = GetComponentInParent<Canvas>();
             if (parentCanvas == null)
             {
                 parentCanvas = FindObjectOfType<Canvas>();
                 if (parentCanvas != null)
-                {
                     transform.SetParent(parentCanvas.transform, false);
-                }
             }
 
             RectTransform rootRT = GetComponent<RectTransform>();
             if (rootRT == null) rootRT = gameObject.AddComponent<RectTransform>();
 
-            // Ekranin ust-orta bolgesinde yerlesecek
             rootRT.anchorMin = new Vector2(0.5f, 0.72f);
             rootRT.anchorMax = new Vector2(0.5f, 0.72f);
             rootRT.pivot = new Vector2(0.5f, 0.5f);
-            rootRT.sizeDelta = new Vector2(700f, 60f);
             rootRT.anchoredPosition = Vector2.zero;
-            bannerRoot = rootRT;
 
-            canvasGroup = GetComponent<CanvasGroup>();
-            if (canvasGroup == null) canvasGroup = gameObject.AddComponent<CanvasGroup>();
+            SpawnVisual();
+        }
+
+        private bool SpawnVisual()
+        {
+            if (warningText != null) return true;
+
+            GameObject prefab = TowerDefence.Core.GameManager.Instance != null
+                ? TowerDefence.Core.GameManager.Instance.WarningBannerPrefab
+                : null;
+            if (prefab == null) return false;
+
+            GameObject visual = Instantiate(prefab, transform, false);
+            visual.name = "WarningBg";
+            RectTransform visualRT = visual.GetComponent<RectTransform>();
+            bannerRoot = visualRT != null ? visualRT : GetComponent<RectTransform>();
+
+            warningText = visual.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (warningText != null) warningText.text = "";
+
+            Image background = visual.GetComponent<Image>();
+            if (background != null) background.raycastTarget = false;
+
+            canvasGroup = visual.GetComponent<CanvasGroup>();
+            if (canvasGroup == null) canvasGroup = visual.AddComponent<CanvasGroup>();
             canvasGroup.alpha = 0f;
             canvasGroup.blocksRaycasts = false;
             canvasGroup.interactable = false;
-
-            // Metin Objesi
-            GameObject textObj = new GameObject("WarningText", typeof(RectTransform));
-            textObj.transform.SetParent(transform, false);
-            RectTransform trt = textObj.GetComponent<RectTransform>();
-            trt.anchorMin = Vector2.zero;
-            trt.anchorMax = Vector2.one;
-            trt.sizeDelta = Vector2.zero;
-            trt.anchoredPosition = Vector2.zero;
-
-            warningText = textObj.AddComponent<TextMeshProUGUI>();
-            if (cinzelFont != null) warningText.font = cinzelFont;
-            warningText.fontSize = 28f;
-            warningText.fontStyle = FontStyles.Normal;
-            warningText.alignment = TextAlignmentOptions.Center;
-            warningText.color = new Color(1f, 0.25f, 0.2f, 1f); // Red / Warning
-            warningText.raycastTarget = false;
-            warningText.enableWordWrapping = false;
-            ApplyWarningLook();
-        }
-
-        private void ApplyWarningLook()
-        {
-            if (warningText == null || warningText.font == null) return;
-
-            if (warningMaterial == null)
-            {
-                warningMaterial = new Material(warningText.font.material);
-                warningMaterial.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
-                warningMaterial.SetFloat(ShaderUtilities.ID_FaceDilate, 0.5f);
-                warningMaterial.SetFloat(ShaderUtilities.ID_OutlineSoftness, 0f);
-                warningMaterial.SetColor(ShaderUtilities.ID_OutlineColor, Color.black);
-                warningMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.4f);
-            }
-
-            warningText.fontMaterial = warningMaterial;
-            warningText.extraPadding = true;
-            warningText.UpdateMeshPadding();
+            return warningText != null;
         }
 
         public static void Show(string message, float duration = 2.0f, Color? textColor = null, bool isReward = false, bool playSound = true)
@@ -140,11 +116,7 @@ namespace TowerDefence.UI
 
         private void DisplayWarning(string message, float duration, Color? textColor, bool isReward, bool playSound)
         {
-            if (warningText == null) return;
-            if (cinzelFont == null && TowerDefence.Core.GameManager.Instance != null)
-                cinzelFont = TowerDefence.Core.GameManager.Instance.WarningFont;
-            if (cinzelFont != null) warningText.font = cinzelFont;
-            ApplyWarningLook();
+            if (!SpawnVisual() || warningText == null) return;
 
             transform.SetAsLastSibling();
             StatIcons.Set(warningText, message);
@@ -171,17 +143,18 @@ namespace TowerDefence.UI
             Vector3 startScale = Vector3.one * 0.85f;
             Vector3 targetScale = Vector3.one;
 
+            bannerRoot.anchoredPosition = Vector2.zero;
             while (elapsed < fadeInTime)
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / fadeInTime);
                 canvasGroup.alpha = t;
-                transform.localScale = Vector3.Lerp(startScale, targetScale, t);
+                bannerRoot.localScale = Vector3.Lerp(startScale, targetScale, t);
                 yield return null;
             }
 
             canvasGroup.alpha = 1f;
-            transform.localScale = targetScale;
+            bannerRoot.localScale = targetScale;
 
             // Bekleme suresi
             yield return new WaitForSecondsRealtime(stayDuration);

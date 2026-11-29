@@ -92,7 +92,7 @@ namespace TowerDefence.UI
             
             if (CurrencyManager.Instance != null && !CurrencyManager.Instance.CanAfford(unitData.side, unitData.spawnCost))
             {
-                WarningBannerUI.Show("NOT ENOUGH GOLD!");
+                WarningBannerUI.Show(StatIcons.NotEnough(unitData.side));
                 return;
             }
 

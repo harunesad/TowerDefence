@@ -237,7 +237,7 @@ namespace TowerDefence.UI
             }
             else
             {
-                WarningBannerUI.Show("NOT ENOUGH GOLD!");
+                WarningBannerUI.Show(StatIcons.NotEnough(data.side));
             }
         }
 
@@ -254,7 +254,7 @@ namespace TowerDefence.UI
             if (specData == null || CurrencyManager.Instance == null) return;
             if (!CurrencyManager.Instance.TrySpendCurrency(specData.side, specData.cost))
             {
-                WarningBannerUI.Show("NOT ENOUGH GOLD!");
+                WarningBannerUI.Show(StatIcons.NotEnough(specData.side));
                 return;
             }
 
