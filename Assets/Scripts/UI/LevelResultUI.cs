@@ -330,20 +330,53 @@ namespace TowerDefence.UI
             }
         }
 
+        private void RunWithOptionalInterstitial(System.Action proceed)
+        {
+            var currentLevel = TowerDefence.Core.CampaignManager.Instance != null
+                ? TowerDefence.Core.CampaignManager.Instance.GetCurrentLevel()
+                : null;
+
+            bool eligibleLevel = false;
+            if (currentLevel != null && !string.IsNullOrEmpty(currentLevel.levelID)
+                && currentLevel.levelID.StartsWith("Level")
+                && int.TryParse(currentLevel.levelID.Substring(5), out int levelNum))
+            {
+                eligibleLevel = levelNum >= 4 && levelNum % 2 == 0;
+            }
+
+            if (eligibleLevel && !hasDoubled && AdManager.Instance != null)
+            {
+                AdManager.Instance.ShowInterstitialAd(proceed);
+            }
+            else
+            {
+                proceed?.Invoke();
+            }
+        }
+
         private void OnMenuClicked()
         {
+            bool skipAd = TutorialDirector.Instance != null && TutorialDirector.Instance.WantsMapReturn();
             if (TutorialDirector.Instance != null)
                 TutorialDirector.Instance.ClearMenuReturn();
             gameObject.SetActive(false);
 
-            // Reset time to normal via GameSpeedManager
-            if (TowerDefence.Core.GameSpeedManager.Instance != null)
-                TowerDefence.Core.GameSpeedManager.Instance.SetSpeedX1();
+            System.Action proceed = () =>
+            {
+                // Reset time to normal via GameSpeedManager
+                if (TowerDefence.Core.GameSpeedManager.Instance != null)
+                    TowerDefence.Core.GameSpeedManager.Instance.SetSpeedX1();
+                else
+                    Time.timeScale = 1f;
+
+                TowerDefence.Core.SceneLoader.EnsureInstance();
+                if (TowerDefence.Core.SceneLoader.Instance != null) TowerDefence.Core.SceneLoader.Instance.LoadScene(1);
+            };
+
+            if (skipAd)
+                proceed();
             else
-                Time.timeScale = 1f;
-            
-            TowerDefence.Core.SceneLoader.EnsureInstance();
-            if (TowerDefence.Core.SceneLoader.Instance != null) TowerDefence.Core.SceneLoader.Instance.LoadScene(1);
+                RunWithOptionalInterstitial(proceed);
         }
 
         private void OnNextLevelClicked()
@@ -357,21 +390,25 @@ namespace TowerDefence.UI
             // Close panel
             gameObject.SetActive(false);
 
-            // Reset time to normal
-            if (TowerDefence.Core.GameSpeedManager.Instance != null)
-                TowerDefence.Core.GameSpeedManager.Instance.SetSpeedX1();
-            else
-                Time.timeScale = 1f;
-
-            // Load next level, return to menu on failure
-            if (TowerDefence.Core.CampaignManager.Instance != null &&
-                TowerDefence.Core.CampaignManager.Instance.LoadNextLevel())
+            RunWithOptionalInterstitial(() =>
             {
-                return; // Next level loaded
-            }
+                // Reset time to normal
+                if (TowerDefence.Core.GameSpeedManager.Instance != null)
+                    TowerDefence.Core.GameSpeedManager.Instance.SetSpeedX1();
+                else
+                    Time.timeScale = 1f;
 
-            // Return to menu if on last level or error
-            OnMenuClicked();
+                // Load next level, return to menu on failure
+                if (TowerDefence.Core.CampaignManager.Instance != null &&
+                    TowerDefence.Core.CampaignManager.Instance.LoadNextLevel())
+                {
+                    return; // Next level loaded
+                }
+
+                // Return to menu if on last level or error
+                TowerDefence.Core.SceneLoader.EnsureInstance();
+                if (TowerDefence.Core.SceneLoader.Instance != null) TowerDefence.Core.SceneLoader.Instance.LoadScene(1);
+            });
         }
 
         private void OnRestartClicked()
@@ -380,23 +417,26 @@ namespace TowerDefence.UI
                 TutorialDirector.Instance.ClearDefeatRetry();
             gameObject.SetActive(false);
 
-            // Reset time to normal via GameSpeedManager
-            if (TowerDefence.Core.GameSpeedManager.Instance != null)
-                TowerDefence.Core.GameSpeedManager.Instance.SetSpeedX1();
-            else
-                Time.timeScale = 1f;
-            
-            // Clean restart via CampaignManager
-            if (TowerDefence.Core.CampaignManager.Instance != null)
+            RunWithOptionalInterstitial(() =>
             {
-                TowerDefence.Core.CampaignManager.Instance.RestartLevel();
-            }
-            else
-            {
-                // Fallback: Reload scene if manager is missing (gray screen risk)
-                TowerDefence.Core.SceneLoader.EnsureInstance();
-                if (TowerDefence.Core.SceneLoader.Instance != null) TowerDefence.Core.SceneLoader.Instance.ReloadCurrentScene();
-            }
+                // Reset time to normal via GameSpeedManager
+                if (TowerDefence.Core.GameSpeedManager.Instance != null)
+                    TowerDefence.Core.GameSpeedManager.Instance.SetSpeedX1();
+                else
+                    Time.timeScale = 1f;
+
+                // Clean restart via CampaignManager
+                if (TowerDefence.Core.CampaignManager.Instance != null)
+                {
+                    TowerDefence.Core.CampaignManager.Instance.RestartLevel();
+                }
+                else
+                {
+                    // Fallback: Reload scene if manager is missing (gray screen risk)
+                    TowerDefence.Core.SceneLoader.EnsureInstance();
+                    if (TowerDefence.Core.SceneLoader.Instance != null) TowerDefence.Core.SceneLoader.Instance.ReloadCurrentScene();
+                }
+            });
         }
     }
 }

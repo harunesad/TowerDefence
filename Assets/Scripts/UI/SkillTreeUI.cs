@@ -21,6 +21,7 @@ namespace TowerDefence.UI
         [Header("Skill Limits")]
         [SerializeField] private TextMeshProUGUI skillsUnlockedText; // Current/unlocked count
         [SerializeField] private TextMeshProUGUI skillsMaxText; // Max limit
+        [SerializeField] private TextMeshProUGUI passiveSkillLimitText; // Combined: Max passive skill x / y
 
         [Header("Background")]
         [SerializeField] private BackgroundScroller backgroundScroller;
@@ -525,8 +526,8 @@ namespace TowerDefence.UI
                 CurrencyRowView.Apply(totalCrystalsText.transform, 0, MetaProgressionManager.Instance.GetTotalCrystals(), false);
             }
 
-            // Skill limit info gosterimi
-            if (skillsUnlockedText != null || skillsMaxText != null)
+            // Skill limit info display
+            if (skillsUnlockedText != null || skillsMaxText != null || passiveSkillLimitText != null)
             {
                 int current = MetaProgressionManager.Instance.GetCurrentSkillsUnlocked();
                 int maximum = MetaProgressionManager.Instance.GetMaxSkillsUnlocked();
@@ -540,6 +541,13 @@ namespace TowerDefence.UI
                         skillsMaxText.text = $"/ {maximum}";
                     else
                         skillsMaxText.text = "";
+                }
+
+                if (passiveSkillLimitText != null)
+                {
+                    passiveSkillLimitText.text = maximum > 0
+                        ? $"Max passive skill: {current} / {maximum}"
+                        : $"Passive skills: {current}";
                 }
             }
 

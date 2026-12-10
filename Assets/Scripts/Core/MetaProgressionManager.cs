@@ -60,6 +60,9 @@ namespace TowerDefence.Core
         public long lastFortuneWheelAdTime; // Son reklamla cark cevirme zamani (Ticks)
         public List<string> crystalVaultClaimedLevels = new List<string>();
         public List<string> completedTutorialSteps;
+        public bool adsRemoved;
+        public int bonusSkillSlots;
+        public List<string> purchasedNonConsumableIDs = new List<string>();
     }
 
     public class MetaProgressionManager : MonoBehaviour
@@ -843,6 +846,7 @@ namespace TowerDefence.Core
                 saveData.highestUnlockedLevelIndexPerDifficulty = new List<int> { 0, 0, 0, 0 };
             if (saveData.levelProgressList == null) saveData.levelProgressList = new List<LevelProgress>();
             if (saveData.crystalVaultClaimedLevels == null) saveData.crystalVaultClaimedLevels = new List<string>();
+            if (saveData.purchasedNonConsumableIDs == null) saveData.purchasedNonConsumableIDs = new List<string>();
         }
 
         private static readonly byte[] KeyMask = Encoding.UTF8.GetBytes("TowerDefenceInstallKeyMask_v1");
@@ -1242,6 +1246,7 @@ namespace TowerDefence.Core
             TrimOpenTutorial();
             EnsureStarterHeroUnlocked();
             EnsureTutorialDirector();
+            maxSkillsUnlocked = 10 + Mathf.Max(0, saveData.bonusSkillSlots);
         }
 
         private void ApplyTutorialResetFlag()
@@ -1376,6 +1381,47 @@ namespace TowerDefence.Core
             saveData.totalKarma = 200;
             EnsureSaveCollections();
             EnsureStarterHeroUnlocked();
+            SaveGame();
+        }
+
+        // --- IAP & SHOP PROGRESSION ---
+
+        public bool IsAdsRemoved() => saveData != null && saveData.adsRemoved;
+
+        public void SetAdsRemoved(bool removed)
+        {
+            if (saveData == null) return;
+            saveData.adsRemoved = removed;
+            PlayerPrefs.SetInt("AdsRemoved", removed ? 1 : 0);
+            PlayerPrefs.Save();
+            SaveGame();
+        }
+
+        public bool IsNonConsumablePurchased(string productId)
+        {
+            return saveData != null
+                && saveData.purchasedNonConsumableIDs != null
+                && saveData.purchasedNonConsumableIDs.Contains(productId);
+        }
+
+        public void MarkNonConsumablePurchased(string productId)
+        {
+            if (saveData == null || string.IsNullOrEmpty(productId)) return;
+            EnsureSaveCollections();
+            if (!saveData.purchasedNonConsumableIDs.Contains(productId))
+            {
+                saveData.purchasedNonConsumableIDs.Add(productId);
+                SaveGame();
+            }
+        }
+
+        public int GetBonusSkillSlots() => saveData != null ? saveData.bonusSkillSlots : 0;
+
+        public void AddBonusSkillSlots(int amount)
+        {
+            if (saveData == null || amount <= 0) return;
+            saveData.bonusSkillSlots += amount;
+            maxSkillsUnlocked = 10 + Mathf.Max(0, saveData.bonusSkillSlots);
             SaveGame();
         }
     }

@@ -49,6 +49,10 @@ namespace TowerDefence.UI
         [SerializeField] private Button fortuneWheelButton;
         [SerializeField] private TMPro.TextMeshProUGUI fortuneWheelTimerText;
 
+        [Header("Shop")]
+        [SerializeField] private GameObject shopPanel;
+        [SerializeField] private Button shopButton;
+
 
         private void ShowSettings()
         {
@@ -228,6 +232,8 @@ namespace TowerDefence.UI
             if (fortuneWheelButton != null)
                 fortuneWheelButton.onClick.AddListener(ShowFortuneWheelPanel);
 
+            EnsureShopSetup();
+
             if (quitButton != null)
                 quitButton.onClick.AddListener(QuitGame);
 
@@ -379,7 +385,84 @@ namespace TowerDefence.UI
                 case "heroes": return heroShopPanel != null && heroShopPanel.activeInHierarchy;
                 case "side": return sideSelectionPanel != null && sideSelectionPanel.activeInHierarchy;
                 case "level": return levelSelectPanel != null && levelSelectPanel.activeInHierarchy;
+                case "shop": return shopPanel != null && shopPanel.activeInHierarchy;
                 default: return false;
+            }
+        }
+
+        public void ShowShopPanel()
+        {
+            EnsureShopSetup();
+            if (shopPanel != null)
+            {
+                shopPanel.transform.SetAsLastSibling();
+                shopPanel.SetActive(true);
+            }
+        }
+
+        private void EnsureShopSetup()
+        {
+            if (shopPanel == null)
+            {
+                GameObject existing = FindChild("ShopPanel");
+                if (existing != null)
+                {
+                    shopPanel = existing;
+                }
+                else
+                {
+                    shopPanel = new GameObject("ShopPanel", typeof(RectTransform), typeof(ShopUI));
+                    shopPanel.transform.SetParent(transform, false);
+                }
+            }
+
+            if (shopPanel != null)
+            {
+                if (shopPanel.GetComponent<ShopUI>() == null)
+                    shopPanel.AddComponent<ShopUI>();
+                shopPanel.SetActive(false);
+            }
+
+            if (shopButton == null)
+            {
+                Transform found = mainMenuPanel != null ? mainMenuPanel.transform.Find("ShopButton") : null;
+                if (found != null)
+                    shopButton = found.GetComponent<Button>();
+            }
+
+            if (shopButton == null && mainMenuPanel != null)
+            {
+                GameObject btnGo = new GameObject("ShopButton", typeof(RectTransform), typeof(Image), typeof(Button));
+                btnGo.transform.SetParent(mainMenuPanel.transform, false);
+                RectTransform rt = btnGo.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(1f, 0f);
+                rt.anchorMax = new Vector2(1f, 0f);
+                rt.pivot = new Vector2(1f, 0f);
+                rt.anchoredPosition = new Vector2(-40f, 40f);
+                rt.sizeDelta = new Vector2(160f, 64f);
+                btnGo.GetComponent<Image>().color = new Color(0.85f, 0.55f, 0.12f, 1f);
+
+                GameObject lbl = new GameObject("Label", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+                lbl.transform.SetParent(btnGo.transform, false);
+                RectTransform lRt = lbl.GetComponent<RectTransform>();
+                lRt.anchorMin = Vector2.zero;
+                lRt.anchorMax = Vector2.one;
+                lRt.offsetMin = Vector2.zero;
+                lRt.offsetMax = Vector2.zero;
+                var tmp = lbl.GetComponent<TMPro.TextMeshProUGUI>();
+                tmp.text = "SHOP";
+                tmp.fontSize = 26f;
+                tmp.fontStyle = TMPro.FontStyles.Bold;
+                tmp.color = Color.white;
+                tmp.alignment = TMPro.TextAlignmentOptions.Center;
+
+                shopButton = btnGo.GetComponent<Button>();
+            }
+
+            if (shopButton != null)
+            {
+                shopButton.onClick.RemoveListener(ShowShopPanel);
+                shopButton.onClick.AddListener(ShowShopPanel);
             }
         }
 

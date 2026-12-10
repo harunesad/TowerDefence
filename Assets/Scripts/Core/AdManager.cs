@@ -57,6 +57,7 @@ namespace TowerDefence.Core
         public void OnInitializationComplete()
         {
             LoadAd(rewardedId);
+            LoadAd(interstitialId);
             TryPresentRewarded();
         }
 
@@ -139,20 +140,60 @@ namespace TowerDefence.Core
             if (rewardShowPending) LoadAd(rewardedId);
         }
 
+        private int interstitialCounter = 0;
+
+        public bool AreAdsRemoved()
+        {
+            if (PlayerPrefs.GetInt("AdsRemoved", 0) == 1) return true;
+            return MetaProgressionManager.Instance != null && MetaProgressionManager.Instance.IsAdsRemoved();
+        }
+
         /// <summary>
-        /// Gecis (Zorunlu) reklami gosterir.
+        /// Shows an interstitial ad every 2nd eligible call unless ads are removed.
+        /// </summary>
+        public void TryShowInterstitial(Action onCompleted = null)
+        {
+            if (AreAdsRemoved())
+            {
+                Debug.Log("[AdManager] TryShowInterstitial skipped: AdsRemoved is true.");
+                onCompleted?.Invoke();
+                return;
+            }
+
+            interstitialCounter++;
+            Debug.Log($"[AdManager] TryShowInterstitial called. Counter={interstitialCounter}, Loaded={isInterstitialLoaded}");
+            if (interstitialCounter % 2 == 0)
+            {
+                ShowInterstitialAd(onCompleted);
+            }
+            else
+            {
+                onCompleted?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Shows a mandatory interstitial ad unless ads are removed.
         /// </summary>
         public void ShowInterstitialAd(Action onCompleted = null)
         {
+            if (AreAdsRemoved())
+            {
+                onCompleted?.Invoke();
+                return;
+            }
+
             onInterstitialAdCompleted = onCompleted;
 
             if (isInterstitialLoaded)
             {
+                Debug.Log("[AdManager] Showing Interstitial Ad...");
                 isInterstitialLoaded = false; // Kullanildi
                 Advertisement.Show(interstitialId, this);
             }
             else
             {
+                Debug.LogWarning("[AdManager] Interstitial Ad NOT loaded yet! Skipping ad and reloading.");
                 FinishInterstitial();
                 LoadAd(interstitialId); // Yeniden yuklemeyi dene
             }
