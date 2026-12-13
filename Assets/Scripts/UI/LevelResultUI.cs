@@ -151,6 +151,9 @@ namespace TowerDefence.UI
                 LockToMenu();
             if (isVictory && TutorialDirector.Instance != null && TutorialDirector.Instance.WantsMapReturn())
                 LockToNext();
+
+            if (isVictory)
+                PlayReviewPrompt.TryAfterLevelThreeVictory(this, currentLvl != null ? currentLvl.levelID : null);
         }
 
         public RectTransform RestartTarget => restartButton != null ? restartButton.transform as RectTransform : null;
