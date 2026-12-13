@@ -43,6 +43,17 @@ namespace TowerDefence.Core
         private IStoreController storeController;
         private IExtensionProvider extensionProvider;
         private bool isInitializing;
+        private bool ownershipSynced;
+        private readonly List<Product> pendingPurchases = new List<Product>();
+
+        public event Action<string> OnInfoMessage;
+
+        enum GrantResult
+        {
+            Failed,
+            Already,
+            Granted
+        }
 
         private readonly List<ShopProductDefinition> catalog = new List<ShopProductDefinition>
         {
@@ -51,7 +62,7 @@ namespace TowerDefence.Core
             {
                 productId = "remove_ads",
                 title = "Remove Ads",
-                description = "Permanently removes all mandatory interstitial ads.",
+                description = "Removes interstitial ads after battles. Rewarded ads stay optional.",
                 category = ShopCategory.Bundles,
                 productType = ProductType.NonConsumable,
                 fallbackPrice = "$1.99",
@@ -62,7 +73,7 @@ namespace TowerDefence.Core
             {
                 productId = "skill_slots_2",
                 title = "Skill Mastery",
-                description = "Permanently increases max passive Skill Tree slots by +2.",
+                description = "Adds 2 passive skill slots. Already included in the Commander Bundle.",
                 category = ShopCategory.Bundles,
                 productType = ProductType.NonConsumable,
                 fallbackPrice = "$2.99",
@@ -73,7 +84,7 @@ namespace TowerDefence.Core
             {
                 productId = "starter_pack",
                 title = "Starter Pack",
-                description = "Remove Ads + 500 Karma + 100 Crystals.",
+                description = "Removes interstitial ads after battles.",
                 category = ShopCategory.Bundles,
                 productType = ProductType.NonConsumable,
                 fallbackPrice = "$2.99",
@@ -86,7 +97,7 @@ namespace TowerDefence.Core
             {
                 productId = "ultimate_bundle",
                 title = "Commander Bundle",
-                description = "Remove Ads +2 Skill Slots + 2,500 Karma + 500 Crystals.",
+                description = "Removes ads and adds 2 skill slots.",
                 category = ShopCategory.Bundles,
                 productType = ProductType.NonConsumable,
                 fallbackPrice = "$7.99",
@@ -100,7 +111,7 @@ namespace TowerDefence.Core
             {
                 productId = "war_chest",
                 title = "War Chest",
-                description = "2,000 Karma + 300 Crystals.",
+                description = "Can be bought again.",
                 category = ShopCategory.Bundles,
                 productType = ProductType.Consumable,
                 fallbackPrice = "$4.99",
@@ -114,7 +125,7 @@ namespace TowerDefence.Core
             {
                 productId = "karma_small",
                 title = "Pouch of Karma",
-                description = "500 Karma for Skill Tree & upgrades.",
+                description = "For the skill tree and upgrades.",
                 category = ShopCategory.Karma,
                 productType = ProductType.Consumable,
                 fallbackPrice = "$0.99",
@@ -124,7 +135,7 @@ namespace TowerDefence.Core
             {
                 productId = "karma_medium",
                 title = "Chest of Karma",
-                description = "1,500 Karma for Skill Tree & upgrades.",
+                description = "For the skill tree and upgrades.",
                 category = ShopCategory.Karma,
                 productType = ProductType.Consumable,
                 fallbackPrice = "$2.49",
@@ -135,7 +146,7 @@ namespace TowerDefence.Core
             {
                 productId = "karma_large",
                 title = "Vault of Karma",
-                description = "5,000 Karma for Skill Tree & upgrades.",
+                description = "For the skill tree and upgrades.",
                 category = ShopCategory.Karma,
                 productType = ProductType.Consumable,
                 fallbackPrice = "$6.99",
@@ -148,7 +159,7 @@ namespace TowerDefence.Core
             {
                 productId = "crystals_small",
                 title = "Handful of Crystals",
-                description = "100 Crystals for Heroes & elite skills.",
+                description = "For heroes and elite skills.",
                 category = ShopCategory.Crystals,
                 productType = ProductType.Consumable,
                 fallbackPrice = "$0.99",
@@ -158,7 +169,7 @@ namespace TowerDefence.Core
             {
                 productId = "crystals_medium",
                 title = "Bag of Crystals",
-                description = "350 Crystals for Heroes & elite skills.",
+                description = "For heroes and elite skills.",
                 category = ShopCategory.Crystals,
                 productType = ProductType.Consumable,
                 fallbackPrice = "$2.99",
@@ -169,7 +180,7 @@ namespace TowerDefence.Core
             {
                 productId = "crystals_large",
                 title = "Mountain of Crystals",
-                description = "1,000 Crystals for Heroes & elite skills.",
+                description = "For heroes and elite skills.",
                 category = ShopCategory.Crystals,
                 productType = ProductType.Consumable,
                 fallbackPrice = "$7.99",
@@ -228,9 +239,19 @@ namespace TowerDefence.Core
             Product product = storeController.products.WithID(productId);
             if (product != null && product.availableToPurchase && !string.IsNullOrEmpty(product.metadata.localizedPriceString))
             {
-                return product.metadata.localizedPriceString;
+                // The editor fake store prices every product at $0.01. Show the catalog price until a device returns a real one.
+                if (Application.isEditor && product.metadata.localizedPrice <= 0.02m)
+                    return fallback;
+                return MakePriceRenderable(product.metadata.localizedPriceString);
             }
             return fallback;
+        }
+
+        static string MakePriceRenderable(string price)
+        {
+            if (string.IsNullOrEmpty(price) || price.IndexOf('₺') < 0)
+                return price;
+            return price.Replace("₺", "").Trim() + " TL";
         }
 
         public bool IsOwned(string productId)
@@ -243,6 +264,8 @@ namespace TowerDefence.Core
                 if (MetaProgressionManager.Instance.IsNonConsumablePurchased(productId))
                     return true;
                 if (productId == "remove_ads" && MetaProgressionManager.Instance.IsAdsRemoved())
+                    return true;
+                if (productId == "skill_slots_2" && MetaProgressionManager.Instance.IsNonConsumablePurchased("ultimate_bundle"))
                     return true;
             }
 
@@ -260,6 +283,7 @@ namespace TowerDefence.Core
             if (IsOwned(productId))
             {
                 Debug.Log($"[IAPManager] Product already owned: {productId}");
+                OnInfoMessage?.Invoke("Already owned.");
                 return;
             }
 
@@ -289,34 +313,65 @@ namespace TowerDefence.Core
             if (!IsInitialized())
             {
                 InitializePurchasing();
+                OnInfoMessage?.Invoke("Store is still connecting. Please try again.");
                 return;
             }
 
             if (Application.platform == RuntimePlatform.IPhonePlayer || Application.platform == RuntimePlatform.OSXPlayer)
             {
                 var apple = extensionProvider.GetExtension<IAppleExtensions>();
+                OnInfoMessage?.Invoke("Checking previous purchases...");
                 apple.RestoreTransactions((result, error) =>
                 {
                     Debug.Log($"[IAPManager] Apple restore result: {result}, error: {error}");
+                    OnInfoMessage?.Invoke(result ? "Purchases restored." : "No purchases to restore.");
                 });
             }
             else
             {
-                // On Google Play, receipts are automatically restored on initialization.
-                // Re-apply any owned non-consumables from storeController.products.
-                foreach (var item in catalog)
-                {
-                    if (item.productType == ProductType.NonConsumable)
-                    {
-                        Product p = storeController.products.WithID(item.productId);
-                        if (p != null && p.hasReceipt && !IsOwned(item.productId))
-                        {
-                            GrantProductRewards(item, isRestore: true);
-                        }
-                    }
-                }
+                int granted = SyncOwnedNonConsumables();
+                OnInfoMessage?.Invoke(granted > 0 ? "Purchases restored." : "No purchases to restore.");
                 OnStoreInitialized?.Invoke();
             }
+        }
+
+        private void Update()
+        {
+            if (IsInitialized() && MetaProgressionManager.Instance != null && !ownershipSynced)
+            {
+                int granted = SyncOwnedNonConsumables();
+                ownershipSynced = true;
+                if (granted > 0)
+                    OnInfoMessage?.Invoke("Purchases restored.");
+            }
+
+            if (pendingPurchases.Count == 0 || storeController == null || MetaProgressionManager.Instance == null)
+                return;
+
+            for (int i = pendingPurchases.Count - 1; i >= 0; i--)
+            {
+                Product product = pendingPurchases[i];
+                GrantResult result = GrantProduct(product);
+                if (result == GrantResult.Failed) continue;
+                pendingPurchases.RemoveAt(i);
+                storeController.ConfirmPendingPurchase(product);
+                if (result == GrantResult.Granted)
+                    OnPurchaseSucceeded?.Invoke(product.definition.id);
+            }
+        }
+
+        private int SyncOwnedNonConsumables()
+        {
+            int granted = 0;
+            foreach (var item in catalog)
+            {
+                if (item.productType != ProductType.NonConsumable) continue;
+                Product product = storeController.products.WithID(item.productId);
+                if (product == null || !product.hasReceipt) continue;
+                if (GrantProduct(product) == GrantResult.Granted)
+                    granted++;
+            }
+            return granted;
         }
 
         public void OnInitialized(IStoreController controller, IExtensionProvider extensions)
@@ -325,20 +380,7 @@ namespace TowerDefence.Core
             storeController = controller;
             extensionProvider = extensions;
             Debug.Log("[IAPManager] Store initialized successfully.");
-
-            // Sync any already-owned non-consumables (e.g. after reinstall)
-            foreach (var item in catalog)
-            {
-                if (item.productType == ProductType.NonConsumable)
-                {
-                    Product p = storeController.products.WithID(item.productId);
-                    if (p != null && p.hasReceipt && (MetaProgressionManager.Instance == null || !MetaProgressionManager.Instance.IsNonConsumablePurchased(item.productId)))
-                    {
-                        GrantProductRewards(item, isRestore: true);
-                    }
-                }
-            }
-
+            ownershipSynced = false;
             OnStoreInitialized?.Invoke();
         }
 
@@ -356,57 +398,75 @@ namespace TowerDefence.Core
 
         public PurchaseProcessingResult ProcessPurchase(PurchaseEventArgs args)
         {
-            string id = args.purchasedProduct.definition.id;
-            var def = catalog.Find(p => p.productId == id);
-            if (def != null)
+            Product product = args.purchasedProduct;
+            GrantResult result = GrantProduct(product);
+            if (result == GrantResult.Failed)
             {
-                GrantProductRewards(def, isRestore: false);
-                OnPurchaseSucceeded?.Invoke(id);
-            }
-            else
-            {
-                Debug.LogWarning($"[IAPManager] Unknown product purchased: {id}");
+                if (!pendingPurchases.Contains(product))
+                    pendingPurchases.Add(product);
+                return PurchaseProcessingResult.Pending;
             }
 
+            if (result == GrantResult.Granted)
+                OnPurchaseSucceeded?.Invoke(product.definition.id);
             return PurchaseProcessingResult.Complete;
         }
 
-        private void GrantProductRewards(ShopProductDefinition def, bool isRestore)
+        private GrantResult GrantProduct(Product product)
         {
-            if (MetaProgressionManager.Instance == null) return;
-
-            if (def.productType == ProductType.NonConsumable)
+            if (product == null || product.definition == null) return GrantResult.Failed;
+            ShopProductDefinition def = catalog.Find(p => p.productId == product.definition.id);
+            if (def == null)
             {
-                if (MetaProgressionManager.Instance.IsNonConsumablePurchased(def.productId))
-                    return;
-                MetaProgressionManager.Instance.MarkNonConsumablePurchased(def.productId);
+                Debug.LogWarning($"[IAPManager] Unknown product purchased: {product.definition.id}");
+                return GrantResult.Already;
+            }
+
+            MetaProgressionManager meta = MetaProgressionManager.Instance;
+            if (meta == null) return GrantResult.Failed;
+
+            if (def.productType == ProductType.Consumable)
+            {
+                if (meta.HasIapTransaction(product.transactionID))
+                    return GrantResult.Already;
+            }
+            else if (meta.IsNonConsumablePurchased(def.productId))
+            {
+                return GrantResult.Already;
             }
 
             if (def.removesAds)
-                MetaProgressionManager.Instance.SetAdsRemoved(true);
-
+                meta.SetAdsRemoved(true);
             if (def.bonusSkillSlots > 0)
-                MetaProgressionManager.Instance.AddBonusSkillSlots(def.bonusSkillSlots);
+                meta.EnsureBonusSkillSlots(def.bonusSkillSlots);
+            if (def.karmaReward > 0)
+                meta.AddKarma(def.karmaReward);
+            if (def.crystalReward > 0)
+                meta.AddCrystals(def.crystalReward);
+            if (def.productType == ProductType.Consumable)
+                meta.RememberIapTransaction(product.transactionID);
+            else
+                meta.MarkNonConsumablePurchased(def.productId);
+            return GrantResult.Granted;
+        }
 
-            if (!isRestore)
-            {
-                if (def.karmaReward > 0)
-                    MetaProgressionManager.Instance.AddKarma(def.karmaReward);
-                if (def.crystalReward > 0)
-                    MetaProgressionManager.Instance.AddCrystals(def.crystalReward);
-            }
+        static string PurchaseFailureText(PurchaseFailureReason reason, string message)
+        {
+            if (reason == PurchaseFailureReason.UserCancelled)
+                return "Purchase cancelled.";
+            return string.IsNullOrEmpty(message) ? reason.ToString() : message;
         }
 
         public void OnPurchaseFailed(Product product, PurchaseFailureReason failureReason)
         {
             Debug.LogWarning($"[IAPManager] Purchase failed: {product.definition.id}, reason: {failureReason}");
-            OnPurchaseFailedEvent?.Invoke(product.definition.id, failureReason.ToString());
+            OnPurchaseFailedEvent?.Invoke(product.definition.id, PurchaseFailureText(failureReason, null));
         }
 
         public void OnPurchaseFailed(Product product, PurchaseFailureDescription failureDescription)
         {
             Debug.LogWarning($"[IAPManager] Purchase failed: {product.definition.id}, reason: {failureDescription.reason} ({failureDescription.message})");
-            OnPurchaseFailedEvent?.Invoke(product.definition.id, failureDescription.message);
+            OnPurchaseFailedEvent?.Invoke(product.definition.id, PurchaseFailureText(failureDescription.reason, failureDescription.message));
         }
     }
 }

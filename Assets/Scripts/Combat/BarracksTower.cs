@@ -146,7 +146,7 @@ namespace TowerDefence.Combat
             if (meta != null)
             {
                 healthMult = meta.GetMultiplierForType(UpgradeType.HealthBonus, soldierData.side);
-                if (meta.IsSkillUnlocked("Skill_Neutral_AncientWisdom"))
+                if (meta.IsSkillSelected("Skill_Neutral_AncientWisdom"))
                     allStatMult = 1.1f;
             }
 

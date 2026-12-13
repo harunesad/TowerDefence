@@ -35,6 +35,7 @@ namespace TowerDefence.Combat
         private float fireRate;
         private GameObject projectilePrefab;
         protected Transform firePoint;
+        private readonly List<Transform> extraFirePoints = new List<Transform>();
         private Side towerSide;
         private LayerMask targetLayer;
 
@@ -387,6 +388,7 @@ namespace TowerDefence.Combat
             }
 
             if (firePoint == null) firePoint = transform;
+            CollectExtraFirePoints();
 
             // Attack Range Indicator Initialization
             if (attackRangeLine == null)
@@ -691,23 +693,49 @@ namespace TowerDefence.Combat
             return unit != null ? unit.GetPathProgress01() : 0f;
         }
 
+        private void CollectExtraFirePoints()
+        {
+            extraFirePoints.Clear();
+            if (firePoint == null || firePoint == transform || firePoint.parent == null)
+                return;
+
+            Transform parent = firePoint.parent;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (child == firePoint || !child.name.StartsWith("FirePoint"))
+                    continue;
+                extraFirePoints.Add(child);
+            }
+        }
+
         private void Shoot()
         {
-            GameObject projGO = Instantiate(projectilePrefab, firePoint.position, firePoint.rotation);
-            Projectile projectile = projGO.GetComponent<Projectile>();
-
-            if (projectile != null)
+            bool fired = SpawnProjectile(firePoint);
+            for (int i = 0; i < extraFirePoints.Count; i++)
             {
-                VFXType impactType = towerSide == Side.Light ? VFXType.LightImpact : VFXType.DarkImpact;
-                projectile.Initialize(damage, towerData.explosionRadius, impactType, towerData.effectType, towerData.effectDuration, towerData.effectPower, towerData.isArtillery);
-                
-                projectile.Seek(target);
-
-                if (AudioManager.Instance != null && towerData.shootSFX != null)
-                {
-                    AudioManager.Instance.PlaySFX(towerData.shootSFX);
-                }
+                if (SpawnProjectile(extraFirePoints[i]))
+                    fired = true;
             }
+
+            if (fired && AudioManager.Instance != null && towerData != null && towerData.shootSFX != null)
+                AudioManager.Instance.PlaySFX(towerData.shootSFX);
+        }
+
+        private bool SpawnProjectile(Transform origin)
+        {
+            if (origin == null || projectilePrefab == null)
+                return false;
+
+            GameObject projGO = Instantiate(projectilePrefab, origin.position, origin.rotation);
+            Projectile projectile = projGO.GetComponent<Projectile>();
+            if (projectile == null)
+                return false;
+
+            VFXType impactType = towerSide == Side.Light ? VFXType.LightImpact : VFXType.DarkImpact;
+            projectile.Initialize(damage, towerData.explosionRadius, impactType, towerData.effectType, towerData.effectDuration, towerData.effectPower, towerData.isArtillery);
+            projectile.Seek(target);
+            return true;
         }
 
         protected int currentLevel = 1;

@@ -269,10 +269,14 @@ namespace TowerDefence.UI
 
             HashSet<string> addedNames = new HashSet<string>();
             
+            HashSet<string> allowed = AllowedUnits(side);
+            DropUnitsOutsideBand(allowed);
+
             foreach (UnitData unit in allPossibleUnits)
             {
                 if (unit == null || unit.side != side) continue;
                 if (string.IsNullOrEmpty(unit.unitName) || addedNames.Contains(unit.unitName)) continue;
+                if (allowed != null && !allowed.Contains(unit.unitName)) continue;
 
                 addedNames.Add(unit.unitName);
 
@@ -469,6 +473,7 @@ namespace TowerDefence.UI
                 {
                     UnitData unit = allPossibleUnits[i];
                     if (unit == null || unit.side != Side.Dark || string.IsNullOrEmpty(unit.unitName)) continue;
+                    if (!UnitAllowed(unit, AllowedUnits(Side.Dark))) continue;
                     if (!seen.Add(unit.unitName)) continue;
                     if (BossNames.Contains(unit.unitName))
                     {
@@ -520,6 +525,7 @@ namespace TowerDefence.UI
                 {
                     UnitData unit = allPossibleUnits[i];
                     if (unit == null || unit.side != side || string.IsNullOrEmpty(unit.unitName)) continue;
+                    if (!UnitAllowed(unit, AllowedUnits(side))) continue;
                     if (BossNames.Contains(unit.unitName))
                     {
                         if (boss == null) boss = unit;
@@ -539,6 +545,29 @@ namespace TowerDefence.UI
                 if (!meta.IsHeroUnlocked(hero.heroID)) continue;
                 meta.EquipHero(hero.heroID);
                 break;
+            }
+        }
+
+        HashSet<string> AllowedUnits(Side side)
+        {
+            if (CampaignManager.Instance == null) return null;
+            return CampaignManager.Instance.GetSelectableUnitNames(side);
+        }
+
+        static bool UnitAllowed(UnitData unit, HashSet<string> allowed)
+        {
+            if (unit == null || string.IsNullOrEmpty(unit.unitName)) return false;
+            return allowed == null || allowed.Contains(unit.unitName);
+        }
+
+        static void DropUnitsOutsideBand(HashSet<string> allowed)
+        {
+            if (allowed == null || MetaProgressionManager.Instance == null) return;
+            List<string> equipped = new List<string>(MetaProgressionManager.Instance.GetEquippedUnitNames());
+            for (int i = 0; i < equipped.Count; i++)
+            {
+                if (!allowed.Contains(equipped[i]))
+                    MetaProgressionManager.Instance.UnequipUnit(equipped[i]);
             }
         }
 

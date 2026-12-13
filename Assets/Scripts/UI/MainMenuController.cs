@@ -52,6 +52,7 @@ namespace TowerDefence.UI
         [Header("Shop")]
         [SerializeField] private GameObject shopPanel;
         [SerializeField] private Button shopButton;
+        [SerializeField] private Button currencyShopButton;
 
 
         private void ShowSettings()
@@ -463,6 +464,12 @@ namespace TowerDefence.UI
             {
                 shopButton.onClick.RemoveListener(ShowShopPanel);
                 shopButton.onClick.AddListener(ShowShopPanel);
+            }
+
+            if (currencyShopButton != null)
+            {
+                currencyShopButton.onClick.RemoveListener(ShowShopPanel);
+                currencyShopButton.onClick.AddListener(ShowShopPanel);
             }
         }
 

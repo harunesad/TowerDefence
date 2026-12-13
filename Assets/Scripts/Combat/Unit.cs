@@ -37,11 +37,11 @@ namespace TowerDefence.Combat
             if (meta != null)
             {
                 damageMult = meta.GetMultiplierForType(UpgradeType.DamageBonus, data.side);
-                if (data.side == Side.Light && meta.IsSkillUnlocked("Skill_Light_HolyBlessing"))
+                if (data.side == Side.Light && meta.IsSkillSelected("Skill_Light_HolyBlessing"))
                     damageMult *= 1.15f;
-                if (data.side == Side.Dark && meta.IsSkillUnlocked("Skill_Dark_SoulHarvest"))
+                if (data.side == Side.Dark && meta.IsSkillSelected("Skill_Dark_SoulHarvest"))
                     damageMult *= 1.1f;
-                if (meta.IsSkillUnlocked("Skill_Neutral_AncientWisdom"))
+                if (meta.IsSkillSelected("Skill_Neutral_AncientWisdom"))
                     allStatMult = 1.1f;
             }
 
@@ -212,7 +212,7 @@ namespace TowerDefence.Combat
             if (this is HeroUnit)
                 healthMult *= MetaProgressionManager.Instance.GetSkillGroupMultiplier("Skill_Hero_", UpgradeType.HealthBonus, unitSide);
             float speedMult = MetaProgressionManager.Instance.GetMultiplierForType(UpgradeType.UnitSpeedBonus, unitSide);
-            float allStatMult = MetaProgressionManager.Instance.IsSkillUnlocked("Skill_Neutral_AncientWisdom") ? 1.1f : 1f;
+            float allStatMult = MetaProgressionManager.Instance.IsSkillSelected("Skill_Neutral_AncientWisdom") ? 1.1f : 1f;
 
             maxHealth = data.maxHealth * healthMult * allStatMult * healthScale;
             moveSpeed = data.moveSpeed * speedMult * allStatMult;

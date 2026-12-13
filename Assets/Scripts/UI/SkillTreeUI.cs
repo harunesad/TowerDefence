@@ -231,6 +231,31 @@ namespace TowerDefence.UI
             UpdateBuyButtonState();
         }
 
+        public void TogglePassiveSkill(SkillNodeData data)
+        {
+            if (data == null || MetaProgressionManager.Instance == null) return;
+            CloseDetailPanel();
+            if (MetaProgressionManager.Instance.IsSkillSelected(data.skillID))
+            {
+                MetaProgressionManager.Instance.DeselectSkill(data);
+                ShowFeedback($"{data.skillName} unequipped.", Color.white);
+            }
+            else if (MetaProgressionManager.Instance.TrySelectSkill(data))
+            {
+                if (AudioManager.Instance != null && unlockSFX != null)
+                    AudioManager.Instance.PlaySFX(unlockSFX);
+                ShowFeedback($"{data.skillName} equipped.", Color.green);
+            }
+            else
+            {
+                if (AudioManager.Instance != null && errorSFX != null)
+                    AudioManager.Instance.PlaySFX(errorSFX);
+                int maximum = MetaProgressionManager.Instance.GetMaxSkillsUnlocked();
+                ShowFeedback($"Passive skill slots are full ({maximum}).", Color.red);
+            }
+            UpdateAllNodes();
+        }
+
         private void BuyCurrentSkill()
         {
             if (selectedSkill == null) return;
@@ -241,7 +266,13 @@ namespace TowerDefence.UI
                 {
                     AudioManager.Instance.PlaySFX(unlockSFX);
                 }
-                ShowFeedback($"{selectedSkill.skillName} Unlocked!", Color.green);
+                bool passive = selectedSkill.upgradeType != UpgradeType.UnlockSpell;
+                bool equipped = !passive || MetaProgressionManager.Instance.IsSkillSelected(selectedSkill.skillID);
+                ShowFeedback(
+                    equipped
+                        ? $"{selectedSkill.skillName} Unlocked!"
+                        : $"{selectedSkill.skillName} purchased. Unequip a skill to use it.",
+                    equipped ? Color.green : new Color(1f, 0.8f, 0.2f));
                 UpdateAllNodes();
                 TutorialDirector lesson = TutorialDirector.Instance;
                 if (lesson != null && (lesson.Current() == "skill_buy" || lesson.Current() == "skill_buy_top"))
@@ -533,7 +564,7 @@ namespace TowerDefence.UI
                 int maximum = MetaProgressionManager.Instance.GetMaxSkillsUnlocked();
 
                 if (skillsUnlockedText != null)
-                    skillsUnlockedText.text = $"Unlocked: {current}";
+                    skillsUnlockedText.text = $"Selected: {current}";
 
                 if (skillsMaxText != null)
                 {
@@ -546,8 +577,8 @@ namespace TowerDefence.UI
                 if (passiveSkillLimitText != null)
                 {
                     passiveSkillLimitText.text = maximum > 0
-                        ? $"Max passive skill: {current} / {maximum}"
-                        : $"Passive skills: {current}";
+                        ? $"Selected: {current} / {maximum}"
+                        : $"Selected: {current}";
                 }
             }
 

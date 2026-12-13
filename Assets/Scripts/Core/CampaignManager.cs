@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using TowerDefence.Data;
@@ -415,6 +416,54 @@ namespace TowerDefence.Core
         }
 
         public LevelData GetCurrentLevel() => currentSelectedLevel;
+
+        public static int LevelNumber(LevelData level)
+        {
+            if (level == null || string.IsNullOrEmpty(level.levelID)) return 0;
+            string id = level.levelID;
+            if (id.StartsWith("Level") && int.TryParse(id.Substring(5), out int number))
+                return number;
+            return 0;
+        }
+
+        public HashSet<string> GetSelectableUnitNames(Side side)
+        {
+            int number = LevelNumber(currentSelectedLevel);
+            if (number <= 0 || allLevels == null) return null;
+
+            int bandStart = ((number - 1) / 10) * 10 + 1;
+            int bandEnd = bandStart + 9;
+            HashSet<string> names = new HashSet<string>();
+
+            for (int i = 0; i < allLevels.Count; i++)
+            {
+                LevelData level = allLevels[i];
+                int levelNumber = LevelNumber(level);
+                if (levelNumber < bandStart || levelNumber > bandEnd) continue;
+                if (level.waves == null) continue;
+
+                for (int w = 0; w < level.waves.Count; w++)
+                {
+                    WaveData wave = level.waves[w];
+                    if (wave == null || wave.unitGroups == null) continue;
+                    for (int g = 0; g < wave.unitGroups.Count; g++)
+                    {
+                        UnitData unit = wave.unitGroups[g].unitData;
+                        if (unit == null) continue;
+                        AddSelectable(names, unit, side);
+                        AddSelectable(names, unit.enemyCounterpart, side);
+                    }
+                }
+            }
+
+            return names.Count > 0 ? names : null;
+        }
+
+        static void AddSelectable(HashSet<string> names, UnitData unit, Side side)
+        {
+            if (unit == null || unit.side != side || string.IsNullOrEmpty(unit.unitName)) return;
+            names.Add(unit.unitName);
+        }
 
         /// <summary>Bir sonraki seviyeyi sec ve yukle. Son seviyedeyse false doner.</summary>
         public bool LoadNextLevel()

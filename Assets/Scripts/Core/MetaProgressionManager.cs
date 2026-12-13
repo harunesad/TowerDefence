@@ -34,6 +34,8 @@ namespace TowerDefence.Core
         public long dailyRewardStartTicks; // ilk odulun alindigi takvim gunu
         public int dailyRewardDayIndex; // Alinmis gun sayisi (0=henuz baslamamis, 30=tamamlandi)
         public List<string> unlockedSkillIDs = new List<string>();
+        public List<string> selectedSkillIDs = new List<string>();
+        public bool passiveSelectionMigrated;
         public List<string> unlockedSpellIDs = new List<string>(); // Acilan aktif buyuler
         public List<string> equippedSpellIDs = new List<string>(); // Kusatilan buyuler
         public List<string> unlockedHeroIDs = new List<string>();
@@ -63,6 +65,7 @@ namespace TowerDefence.Core
         public bool adsRemoved;
         public int bonusSkillSlots;
         public List<string> purchasedNonConsumableIDs = new List<string>();
+        public List<string> appliedIapTransactionIds = new List<string>();
     }
 
     public class MetaProgressionManager : MonoBehaviour
@@ -106,16 +109,14 @@ namespace TowerDefence.Core
         [SerializeField] private int maxSkillsUnlocked = 10; // Maksimum acilabilir skill sayisi
 
         public int GetMaxSkillsUnlocked() => maxSkillsUnlocked;
-        public int GetCurrentSkillsUnlocked() => CountCappedSkills();
+        public int GetCurrentSkillsUnlocked() => CountSelectedPassives();
 
-        private int CountCappedSkills()
+        private int CountSelectedPassives()
         {
-            if (saveData == null || saveData.unlockedSkillIDs == null) return 0;
-            List<SkillNodeData> pool = (allAvailableSkills != null && allAvailableSkills.Count > 0)
-                ? allAvailableSkills
-                : new List<SkillNodeData>(Resources.FindObjectsOfTypeAll<SkillNodeData>());
+            if (saveData == null || saveData.selectedSkillIDs == null) return 0;
+            List<SkillNodeData> pool = SkillPool();
             int count = 0;
-            foreach (string id in saveData.unlockedSkillIDs)
+            foreach (string id in saveData.selectedSkillIDs)
             {
                 SkillNodeData skill = pool.Find(s => s != null && s.skillID == id);
                 if (skill != null && skill.upgradeType == UpgradeType.UnlockSpell)
@@ -123,6 +124,18 @@ namespace TowerDefence.Core
                 count++;
             }
             return count;
+        }
+
+        List<SkillNodeData> SkillPool()
+        {
+            if (allAvailableSkills != null && allAvailableSkills.Count > 0)
+                return allAvailableSkills;
+            return new List<SkillNodeData>(Resources.FindObjectsOfTypeAll<SkillNodeData>());
+        }
+
+        static bool IsPassive(SkillNodeData skill)
+        {
+            return skill != null && skill.upgradeType != UpgradeType.UnlockSpell;
         }
 
         public void SetMaxSkillsUnlocked(int value) => maxSkillsUnlocked = value;
@@ -191,19 +204,11 @@ namespace TowerDefence.Core
                     if (!IsSkillUnlocked(req.skillID)) return false;
                 }
 
-                // Sinir kontrolu: Maksimum skill sayisi kontrolu
-                bool spellUnlock = skill.upgradeType == UpgradeType.UnlockSpell;
-                bool lessonTarget = TutorialDirector.Instance != null
-                    && TutorialDirector.Instance.SkillHoverLocked()
-                    && skill.skillID == TutorialDirector.Instance.CurrentSkillId();
-                if (!lessonTarget && !spellUnlock && CountCappedSkills() >= maxSkillsUnlocked && maxSkillsUnlocked > 0)
-                {
-                    return false;
-                }
-
                 saveData.totalKarma -= skill.karmaCost;
                 saveData.totalCrystals -= skill.crystalCost;
                 saveData.unlockedSkillIDs.Add(skill.skillID);
+                if (IsPassive(skill))
+                    TrySelectSkill(skill);
 
                 // Eger bu yetenek bir buyu aciyorsa, buyuyu de ekle
                 if (skill.upgradeType == UpgradeType.UnlockSpell && skill.grantedSpell != null)
@@ -226,6 +231,39 @@ namespace TowerDefence.Core
             if (saveData.unlockedSkillIDs == null)
                 saveData.unlockedSkillIDs = new List<string>();
             saveData.unlockedSkillIDs.Add(skill.skillID);
+            if (IsPassive(skill))
+                TrySelectSkill(skill);
+            SaveGame();
+        }
+
+        public bool IsSkillSelected(string skillID)
+        {
+            if (string.IsNullOrEmpty(skillID) || saveData == null || saveData.unlockedSkillIDs == null)
+                return false;
+            if (!saveData.unlockedSkillIDs.Contains(skillID)) return false;
+            SkillNodeData skill = SkillPool().Find(s => s != null && s.skillID == skillID);
+            if (skill != null && skill.upgradeType == UpgradeType.UnlockSpell)
+                return true;
+            return saveData.selectedSkillIDs != null && saveData.selectedSkillIDs.Contains(skillID);
+        }
+
+        public bool TrySelectSkill(SkillNodeData skill)
+        {
+            if (!IsPassive(skill) || !IsSkillUnlocked(skill.skillID)) return false;
+            if (saveData.selectedSkillIDs == null)
+                saveData.selectedSkillIDs = new List<string>();
+            if (saveData.selectedSkillIDs.Contains(skill.skillID)) return true;
+            if (maxSkillsUnlocked > 0 && CountSelectedPassives() >= maxSkillsUnlocked)
+                return false;
+            saveData.selectedSkillIDs.Add(skill.skillID);
+            SaveGame();
+            return true;
+        }
+
+        public void DeselectSkill(SkillNodeData skill)
+        {
+            if (skill == null || saveData.selectedSkillIDs == null) return;
+            if (!saveData.selectedSkillIDs.Remove(skill.skillID)) return;
             SaveGame();
         }
 
@@ -233,6 +271,8 @@ namespace TowerDefence.Core
         {
             if (string.IsNullOrEmpty(skillId) || saveData.unlockedSkillIDs == null) return;
             if (!saveData.unlockedSkillIDs.Remove(skillId)) return;
+            if (saveData.selectedSkillIDs != null)
+                saveData.selectedSkillIDs.Remove(skillId);
 
             List<SkillNodeData> pool = (allAvailableSkills != null && allAvailableSkills.Count > 0)
                 ? allAvailableSkills
@@ -565,6 +605,14 @@ namespace TowerDefence.Core
             return saveData.unlockedSkillIDs.Contains(skillID);
         }
 
+        bool SkillBonusApplies(SkillNodeData skill)
+        {
+            if (skill == null) return false;
+            if (skill.upgradeType == UpgradeType.UnlockSpell)
+                return IsSkillUnlocked(skill.skillID);
+            return IsSkillSelected(skill.skillID);
+        }
+
         public bool OwnsActiveDarkSkill()
         {
             List<SkillNodeData> pool = (allAvailableSkills != null && allAvailableSkills.Count > 0)
@@ -747,7 +795,7 @@ namespace TowerDefence.Core
             foreach (var skillID in saveData.unlockedSkillIDs)
             {
                 SkillNodeData skill = allAvailableSkills.Find(s => s.skillID == skillID);
-                if (skill == null || skill.upgradeType != type) continue;
+                if (skill == null || skill.upgradeType != type || !SkillBonusApplies(skill)) continue;
                 if (skill.skillID == "Skill_Neutral_AncientWisdom") continue;
                 // Kahraman ve okcu dugumleri genel carpana girmez.
                 if (skill.skillID.StartsWith("Skill_Hero_") || skill.skillID.StartsWith("Skill_Archer_")) continue;
@@ -767,7 +815,7 @@ namespace TowerDefence.Core
             {
                 if (skillID == null || !skillID.StartsWith(idPrefix)) continue;
                 SkillNodeData skill = allAvailableSkills.Find(s => s.skillID == skillID);
-                if (skill == null || skill.upgradeType != type) continue;
+                if (skill == null || skill.upgradeType != type || !SkillBonusApplies(skill)) continue;
                 if (skill.side == Side.Neutral || skill.side == side)
                     totalMultiplier *= skill.multiplier;
             }
@@ -794,7 +842,7 @@ namespace TowerDefence.Core
             foreach (var skillID in saveData.unlockedSkillIDs)
             {
                 SkillNodeData skill = allAvailableSkills.Find(s => s.skillID == skillID);
-                if (skill != null && skill.upgradeType == type)
+                if (skill != null && skill.upgradeType == type && SkillBonusApplies(skill))
                 {
                     if (skill.side == Side.Neutral || skill.side == side)
                     {
@@ -830,6 +878,7 @@ namespace TowerDefence.Core
         {
             if (saveData == null) saveData = new SaveData();
             if (saveData.unlockedSkillIDs == null) saveData.unlockedSkillIDs = new List<string>();
+            if (saveData.selectedSkillIDs == null) saveData.selectedSkillIDs = new List<string>();
             if (saveData.unlockedSpellIDs == null) saveData.unlockedSpellIDs = new List<string>();
             if (saveData.equippedSpellIDs == null) saveData.equippedSpellIDs = new List<string>();
             if (saveData.unlockedHeroIDs == null) saveData.unlockedHeroIDs = new List<string>();
@@ -847,6 +896,7 @@ namespace TowerDefence.Core
             if (saveData.levelProgressList == null) saveData.levelProgressList = new List<LevelProgress>();
             if (saveData.crystalVaultClaimedLevels == null) saveData.crystalVaultClaimedLevels = new List<string>();
             if (saveData.purchasedNonConsumableIDs == null) saveData.purchasedNonConsumableIDs = new List<string>();
+            if (saveData.appliedIapTransactionIds == null) saveData.appliedIapTransactionIds = new List<string>();
         }
 
         private static readonly byte[] KeyMask = Encoding.UTF8.GetBytes("TowerDefenceInstallKeyMask_v1");
@@ -1247,6 +1297,30 @@ namespace TowerDefence.Core
             EnsureStarterHeroUnlocked();
             EnsureTutorialDirector();
             maxSkillsUnlocked = 10 + Mathf.Max(0, saveData.bonusSkillSlots);
+            MigratePassiveSelection(skillsPool);
+        }
+
+        void MigratePassiveSelection(List<SkillNodeData> skillsPool)
+        {
+            if (saveData.passiveSelectionMigrated) return;
+            if (saveData.selectedSkillIDs == null)
+                saveData.selectedSkillIDs = new List<string>();
+            if ((skillsPool == null || skillsPool.Count == 0) && saveData.unlockedSkillIDs.Count > 0)
+                return;
+
+            saveData.selectedSkillIDs.Clear();
+            if (skillsPool != null)
+            {
+                foreach (string skillID in saveData.unlockedSkillIDs)
+                {
+                    SkillNodeData skill = skillsPool.Find(s => s != null && s.skillID == skillID);
+                    if (!IsPassive(skill)) continue;
+                    if (maxSkillsUnlocked > 0 && CountSelectedPassives() >= maxSkillsUnlocked) break;
+                    saveData.selectedSkillIDs.Add(skill.skillID);
+                }
+            }
+            saveData.passiveSelectionMigrated = true;
+            SaveGame();
         }
 
         private void ApplyTutorialResetFlag()
@@ -1422,6 +1496,33 @@ namespace TowerDefence.Core
             if (saveData == null || amount <= 0) return;
             saveData.bonusSkillSlots += amount;
             maxSkillsUnlocked = 10 + Mathf.Max(0, saveData.bonusSkillSlots);
+            SaveGame();
+        }
+
+        public void EnsureBonusSkillSlots(int amount)
+        {
+            if (saveData == null || amount <= 0) return;
+            if (saveData.bonusSkillSlots >= amount) return;
+            saveData.bonusSkillSlots = amount;
+            maxSkillsUnlocked = 10 + saveData.bonusSkillSlots;
+            SaveGame();
+        }
+
+        public bool HasIapTransaction(string transactionId)
+        {
+            if (string.IsNullOrEmpty(transactionId) || saveData == null) return false;
+            EnsureSaveCollections();
+            return saveData.appliedIapTransactionIds.Contains(transactionId);
+        }
+
+        public void RememberIapTransaction(string transactionId)
+        {
+            if (string.IsNullOrEmpty(transactionId) || saveData == null) return;
+            EnsureSaveCollections();
+            if (saveData.appliedIapTransactionIds.Contains(transactionId)) return;
+            saveData.appliedIapTransactionIds.Add(transactionId);
+            if (saveData.appliedIapTransactionIds.Count > 40)
+                saveData.appliedIapTransactionIds.RemoveAt(0);
             SaveGame();
         }
     }

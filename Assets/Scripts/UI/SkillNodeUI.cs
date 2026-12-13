@@ -103,20 +103,24 @@ namespace TowerDefence.UI
             if (skillData == null) return;
 
             bool isUnlocked = MetaProgressionManager.Instance.IsSkillUnlocked(skillData.skillID);
-            int maxUnlocked = MetaProgressionManager.Instance.GetMaxSkillsUnlocked();
-            int currentUnlocked = MetaProgressionManager.Instance.GetCurrentSkillsUnlocked();
             bool spellUnlock = skillData.upgradeType == UpgradeType.UnlockSpell;
+            bool selected = isUnlocked && MetaProgressionManager.Instance.IsSkillSelected(skillData.skillID);
 
-            purchasedOverlay.gameObject.SetActive(isUnlocked);
+            purchasedOverlay.gameObject.SetActive(selected);
             if (iconImage != null)
             {
                 bool choiceLocked = TutorialDirector.Instance != null && TutorialDirector.Instance.SkillChoiceLocked(skillData.skillID);
-                iconImage.color = choiceLocked ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
+                if (choiceLocked)
+                    iconImage.color = new Color(1f, 1f, 1f, 0.35f);
+                else if (isUnlocked && !spellUnlock && !selected)
+                    iconImage.color = new Color(0.55f, 0.55f, 0.55f, 1f);
+                else
+                    iconImage.color = Color.white;
             }
             bool lessonTarget = TutorialDirector.Instance != null
                 && TutorialDirector.Instance.SkillHoverLocked()
                 && skillData.skillID == TutorialDirector.Instance.CurrentSkillId();
-            buyButton.interactable = !isUnlocked && (lessonTarget || spellUnlock || maxUnlocked <= 0 || currentUnlocked < maxUnlocked);
+            buyButton.interactable = lessonTarget || !isUnlocked || !spellUnlock;
 
             bool requirementsMet = true;
             foreach (var req in skillData.requiredSkills)
@@ -130,8 +134,23 @@ namespace TowerDefence.UI
 
             lockedOverlay.gameObject.SetActive(!requirementsMet && !isUnlocked);
 
+            bool showPrice = !isUnlocked || spellUnlock;
+            Transform karmaIcon = costText.transform.Find("KarmaIcon");
+            Transform crystalIcon = costText.transform.Find("CrystalIcon");
+            if (karmaIcon != null) karmaIcon.gameObject.SetActive(showPrice && skillData.karmaCost > 0);
+            if (crystalIcon != null) crystalIcon.gameObject.SetActive(showPrice && skillData.crystalCost > 0);
+
             if (!isUnlocked)
             {
+                bool showKarma = skillData.karmaCost > 0;
+                bool showCrystal = skillData.crystalCost > 0;
+                if (showKarma && showCrystal)
+                    costText.text = $"{skillData.karmaCost}   {skillData.crystalCost}";
+                else if (showCrystal)
+                    costText.text = skillData.crystalCost.ToString();
+                else
+                    costText.text = skillData.karmaCost.ToString();
+
                 bool canAffordKarma = true;
                 bool canAffordCrystals = true;
                 if (skillData.karmaCost > 0)
@@ -140,6 +159,11 @@ namespace TowerDefence.UI
                     canAffordCrystals = MetaProgressionManager.Instance.GetTotalCrystals() >= skillData.crystalCost;
 
                 costText.color = (canAffordKarma && canAffordCrystals) ? new Color(0.6f, 1f, 0.6f) : Color.red;
+            }
+            else if (!spellUnlock)
+            {
+                costText.text = selected ? "ON" : "OFF";
+                costText.color = selected ? new Color(0.6f, 1f, 0.6f) : new Color(0.75f, 0.75f, 0.75f);
             }
         }
 
@@ -167,10 +191,15 @@ namespace TowerDefence.UI
         private void ExecuteSingleClick()
         {
             SkillTreeUI treeUI = GetComponentInParent<SkillTreeUI>();
-            if (treeUI != null)
-            {
+            if (treeUI == null || skillData == null) return;
+
+            bool ownedPassive = skillData.upgradeType != UpgradeType.UnlockSpell
+                && MetaProgressionManager.Instance != null
+                && MetaProgressionManager.Instance.IsSkillUnlocked(skillData.skillID);
+            if (ownedPassive)
+                treeUI.TogglePassiveSkill(skillData);
+            else
                 treeUI.OnNodeClicked(skillData);
-            }
         }
 
         private void ShowInfoPanel()
