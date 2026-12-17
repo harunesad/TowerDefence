@@ -167,9 +167,9 @@ namespace TowerDefence.Combat
             }
         }
 
-        public void ManualSpawnAtPosition(UnitData unitData, Vector3 position, PathWaypoints path, int targetWpIdx = -1, bool walkBackward = false)
+        public Unit ManualSpawnAtPosition(UnitData unitData, Vector3 position, PathWaypoints path, int targetWpIdx = -1, bool walkBackward = false)
         {
-            if (unitData == null || unitData.prefab == null) return;
+            if (unitData == null || unitData.prefab == null) return null;
 
             Vector3 spawnPos = position;
 
@@ -197,6 +197,8 @@ namespace TowerDefence.Combat
             {
                 VFXManager.Instance.SpawnVFX(VFXType.UnitSpawn, position, Quaternion.identity);
             }
+
+            return unit;
         }
 
         public void ManualSpawn(UnitData unitData)
@@ -248,6 +250,9 @@ namespace TowerDefence.Combat
                     int randomIndex = Random.Range(0, assignedPaths.Count);
                     unit.SetPath(assignedPaths[randomIndex]);
                 }
+
+                if (!isManual)
+                    BossSummoner.AttachWaveBoss(unit);
             }
 
             if (VFXManager.Instance != null)

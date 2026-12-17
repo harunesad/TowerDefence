@@ -82,6 +82,9 @@ namespace TowerDefence.Combat
         private float attackRate;
         private Side unitSide;
         private float pathOffset; // Lateral deviation on path (Fixed)
+        float stuckTimer;
+        float waypointDist = float.MaxValue;
+        bool skipLocked;
         private Vector3 currentMoveTarget; // Bir sonraki waypoint hedefi (Ofset dahil)
         
         protected float currentHealth;
@@ -107,9 +110,12 @@ namespace TowerDefence.Combat
         public bool IsDead => isDead;
         public bool IsBoss => unitData != null && SideSelectionUI.BossNames.Contains(unitData.unitName);
         public Side GetSide() => unitSide;
+        public UnitData GetData() => unitData;
         public float GetHealth() => currentHealth;
         public float GetMaxHealth() => maxHealth;
         public int GetCurrentWaypointIndex() => currentWaypointIndex;
+        public PathWaypoints CurrentPath => currentPath;
+        public bool WalksPathBackward => walkPathBackward;
         public Vector3 GetCurrentMoveTarget() => currentMoveTarget;
         public bool IsAttacking() => isAttacking;
         public IDamageable GetTarget() => targetCombatant;
@@ -129,6 +135,9 @@ namespace TowerDefence.Combat
         public void Unblock() { isBlocked = false; currentBlocker = null; }
 
         public static List<Unit> AllUnits = new List<Unit>();
+        static int separationFrame = -1;
+        static readonly List<Vector3> separationPush = new List<Vector3>();
+        const float BodyRadius = 0.45f;
 
         // Hit Flash (URP uyumlu — _BaseColor/_Color ikisini de destekler)
         private Renderer[] flashRenderers;
@@ -535,7 +544,8 @@ namespace TowerDefence.Combat
                         Vector3 flatPos = new Vector3(transform.position.x, 0, transform.position.z);
                         Vector3 flatTarget = new Vector3(currentMoveTarget.x, 0, currentMoveTarget.z);
                         
-                        if (Vector3.Distance(flatPos, flatTarget) < 0.2f)
+                        float pointDist = Vector3.Distance(flatPos, flatTarget);
+                        if (pointDist < 0.2f || StuckOnWaypoint(pointDist))
                         {
                             if (walkPathBackward)
                                 currentWaypointIndex--;
@@ -552,6 +562,7 @@ namespace TowerDefence.Combat
                                 return;
                             }
                             UpdateMoveTarget();
+                            waypointDist = float.MaxValue;
                         }
                     }
                     else if (targetBase != null && ShouldSeekEnemyBase())
@@ -684,20 +695,14 @@ namespace TowerDefence.Combat
             if (points.Count > 1)
             {
                 int prevIndex = walkPathBackward ? currentWaypointIndex + 1 : currentWaypointIndex - 1;
-                
+
                 if (prevIndex >= 0 && prevIndex < points.Count)
-                {
-                    // Direction from previous waypoint towards current target
                     pathDirection = (baseTarget - points[prevIndex]).normalized;
-                }
                 else
                 {
-                    // For first waypoint, determine direction looking towards next point
                     int nextIndex = walkPathBackward ? currentWaypointIndex - 1 : currentWaypointIndex + 1;
                     if (nextIndex >= 0 && nextIndex < points.Count)
-                    {
                         pathDirection = (points[nextIndex] - baseTarget).normalized;
-                    }
                 }
             }
 
@@ -807,9 +812,10 @@ namespace TowerDefence.Combat
             pathOffset = lanes[Random.Range(0, lanes.Length)];
         }
 
-        public void SetPath(PathWaypoints path)
+            public void SetPath(PathWaypoints path)
         {
             currentPath = path;
+            ResetWaypointStuck();
             CalculateLaneOffset(path);
             
             if (currentPath != null && currentPath.GetPathPoints().Count > 0)
@@ -852,6 +858,7 @@ namespace TowerDefence.Combat
         public void SetPathAtNearestWaypoint(PathWaypoints path, Vector3 currentPos)
         {
             currentPath = path;
+            ResetWaypointStuck();
             CalculateLaneOffset(path);
             if (path == null) return;
 
@@ -882,6 +889,7 @@ namespace TowerDefence.Combat
         public void SetPathWithExactTarget(PathWaypoints path, int targetIdx, bool walkBackward = false)
         {
             currentPath = path;
+            ResetWaypointStuck();
             CalculateLaneOffset(path);
             walkPathBackward = walkBackward;
             if (path == null) return;
@@ -1357,6 +1365,7 @@ namespace TowerDefence.Combat
 
         void LateUpdate()
         {
+            SeparateUnitsOnce();
             OnLateTick();
             if (hitFlashClearNow || (hitFlashUntil > 0f && Time.time >= hitFlashUntil))
                 ClearHitFlash();
@@ -1521,10 +1530,233 @@ namespace TowerDefence.Combat
 
         private float GetCombatDistance(IDamageable target, Vector3 targetPos)
         {
-            float distance = GetFlatDistance(transform.position, targetPos);
+            return CombatDistanceFrom(transform.position, target, targetPos);
+        }
+
+        private float CombatDistanceFrom(Vector3 fromPos, IDamageable target, Vector3 targetPos)
+        {
+            float distance = GetFlatDistance(fromPos, targetPos);
             if (target is Tower tower)
                 distance = Mathf.Max(0f, distance - tower.ObstacleRadius);
             return distance;
+        }
+
+        static void SeparateUnitsOnce()
+        {
+            if (separationFrame == Time.frameCount) return;
+            separationFrame = Time.frameCount;
+            if (TutorialDirector.Instance != null && TutorialDirector.Instance.HoldsUnitMarch()) return;
+
+            int count = AllUnits.Count;
+            while (separationPush.Count < count)
+                separationPush.Add(Vector3.zero);
+            for (int i = 0; i < count; i++)
+                separationPush[i] = Vector3.zero;
+
+            const float minDist = BodyRadius * 2f;
+            for (int i = 0; i < count; i++)
+            {
+                Unit a = AllUnits[i];
+                if (!CanSeparate(a)) continue;
+                for (int j = i + 1; j < count; j++)
+                {
+                    Unit b = AllUnits[j];
+                    if (!CanSeparate(b)) continue;
+
+                    Vector3 aPos = a.transform.position;
+                    Vector3 bPos = b.transform.position;
+                    float dx = bPos.x - aPos.x;
+                    float dz = bPos.z - aPos.z;
+                    float distSq = dx * dx + dz * dz;
+                    if (distSq >= minDist * minDist) continue;
+
+                    float dist = Mathf.Sqrt(distSq);
+                    Vector3 away;
+                    if (dist > 0.001f)
+                        away = new Vector3(dx / dist, 0f, dz / dist);
+                    else
+                        away = a.GetInstanceID() < b.GetInstanceID() ? Vector3.right : Vector3.forward;
+
+                    float half = (minDist - dist) * 0.5f;
+                    bool aMarch = a.IsPathMarching();
+                    bool bMarch = b.IsPathMarching();
+                    if (aMarch || bMarch)
+                    {
+                        Vector3 right = aMarch ? a.PathLateralAxis() : b.PathLateralAxis();
+                        if (right.sqrMagnitude < 0.01f && bMarch)
+                            right = b.PathLateralAxis();
+                        if (right.sqrMagnitude > 0.01f)
+                        {
+                            float along = Vector3.Dot(away, right);
+                            float sign = Mathf.Abs(along) > 0.2f
+                                ? Mathf.Sign(along)
+                                : (a.GetInstanceID() < b.GetInstanceID() ? -1f : 1f);
+                            Vector3 lateral = right * (sign * half);
+                            separationPush[i] += aMarch ? -lateral : -away * half;
+                            separationPush[j] += bMarch ? lateral : away * half;
+                            continue;
+                        }
+                    }
+
+                    separationPush[i] += -away * half;
+                    separationPush[j] += away * half;
+                }
+            }
+
+            float cap = 3f * Time.deltaTime;
+            for (int i = 0; i < count; i++)
+            {
+                Unit unit = AllUnits[i];
+                if (!CanSeparate(unit)) continue;
+                unit.ApplyBodySeparation(separationPush[i], cap);
+            }
+        }
+
+        static bool CanSeparate(Unit unit)
+        {
+            return unit != null && !unit.isDead && unit.gameObject.activeInHierarchy;
+        }
+
+        void ResetWaypointStuck()
+        {
+            stuckTimer = 0f;
+            waypointDist = float.MaxValue;
+            skipLocked = false;
+        }
+
+        bool StuckOnWaypoint(float pointDist)
+        {
+            var points = currentPath.GetPathPoints();
+            bool nextExists = walkPathBackward
+                ? currentWaypointIndex - 1 >= 0
+                : currentWaypointIndex + 1 < points.Count;
+            if (!nextExists)
+            {
+                stuckTimer = 0f;
+                return false;
+            }
+
+            if (!OverlapsUnit())
+            {
+                stuckTimer = 0f;
+                skipLocked = false;
+                waypointDist = pointDist;
+                return false;
+            }
+
+            if (skipLocked)
+            {
+                waypointDist = pointDist;
+                return false;
+            }
+
+            if (pointDist < waypointDist - 0.02f)
+            {
+                stuckTimer = 0f;
+                waypointDist = pointDist;
+                return false;
+            }
+
+            stuckTimer += Time.deltaTime;
+            if (stuckTimer < 0.35f) return false;
+
+            skipLocked = true;
+            stuckTimer = 0f;
+            return true;
+        }
+
+        bool OverlapsUnit()
+        {
+            const float minDist = BodyRadius * 2f;
+            Vector3 pos = transform.position;
+            for (int i = 0; i < AllUnits.Count; i++)
+            {
+                Unit other = AllUnits[i];
+                if (other == null || other == this || other.isDead) continue;
+                float dx = other.transform.position.x - pos.x;
+                float dz = other.transform.position.z - pos.z;
+                if (dx * dx + dz * dz < minDist * minDist) return true;
+            }
+            return false;
+        }
+
+        bool IsPathMarching()
+        {
+            if (isDead || isAttacking || IsStunned() || isBlocked) return false;
+            if (IsTargetAlive(targetCombatant)) return false;
+            if (this is HeroUnit hero && hero.IsMovingToManualTarget) return false;
+            return currentPath != null;
+        }
+
+        Vector3 PathLateralAxis()
+        {
+            if (currentPath == null) return Vector3.zero;
+            var points = currentPath.GetPathPoints();
+            if (points == null || points.Count < 2 || currentWaypointIndex < 0 || currentWaypointIndex >= points.Count)
+                return Vector3.zero;
+
+            Vector3 baseTarget = points[currentWaypointIndex];
+            Vector3 pathDirection = Vector3.zero;
+            int prevIndex = walkPathBackward ? currentWaypointIndex + 1 : currentWaypointIndex - 1;
+            if (prevIndex >= 0 && prevIndex < points.Count)
+                pathDirection = baseTarget - points[prevIndex];
+            else
+            {
+                int nextIndex = walkPathBackward ? currentWaypointIndex - 1 : currentWaypointIndex + 1;
+                if (nextIndex >= 0 && nextIndex < points.Count)
+                    pathDirection = points[nextIndex] - baseTarget;
+            }
+
+            pathDirection.y = 0f;
+            if (pathDirection.sqrMagnitude < 0.0001f) return Vector3.zero;
+            return Vector3.Cross(Vector3.up, pathDirection.normalized);
+        }
+
+        void ApplyBodySeparation(Vector3 delta, float cap)
+        {
+            if (IsPathMarching())
+            {
+                Vector3 axis = PathLateralAxis();
+                if (axis.sqrMagnitude < 0.01f) return;
+                delta = axis * Vector3.Dot(delta, axis);
+            }
+
+            float mag = delta.magnitude;
+            if (mag < 0.0001f) return;
+            if (mag > cap) delta *= cap / mag;
+
+            Vector3 from = transform.position;
+            Vector3 to = from + delta;
+            to.y = from.y;
+            to = SlideAroundTowers(from, to);
+            to = ClampSeparationToAttackRange(from, to);
+            transform.position = to;
+        }
+
+        Vector3 ClampSeparationToAttackRange(Vector3 from, Vector3 to)
+        {
+            if (!IsTargetAlive(targetCombatant)) return to;
+            Vector3 targetPos = ((MonoBehaviour)targetCombatant).transform.position;
+            float limit = attackRange + 0.5f;
+            if (CombatDistanceFrom(from, targetCombatant, targetPos) > limit) return to;
+            if (CombatDistanceFrom(to, targetCombatant, targetPos) <= limit) return to;
+
+            float lo = 0f;
+            float hi = 1f;
+            for (int step = 0; step < 6; step++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                Vector3 sample = Vector3.Lerp(from, to, mid);
+                sample.y = from.y;
+                if (CombatDistanceFrom(sample, targetCombatant, targetPos) <= limit)
+                    lo = mid;
+                else
+                    hi = mid;
+            }
+
+            Vector3 kept = Vector3.Lerp(from, to, lo);
+            kept.y = from.y;
+            return kept;
         }
     }
 }

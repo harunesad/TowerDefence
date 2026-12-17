@@ -90,5 +90,11 @@ namespace TowerDefence.Data
         public AudioClip spawnSFX;
         public AudioClip deathSFX;
         public AudioClip attackSFX;
+
+        [Header("Boss Summon")]
+        public UnitData summonUnit;
+        public float summonInterval;
+        public int summonCount;
+        public int summonCap;
     }
 }

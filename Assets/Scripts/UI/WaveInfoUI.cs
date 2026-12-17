@@ -312,10 +312,12 @@ namespace TowerDefence.UI
             {
                 WaveUnitGroup g = wave.unitGroups[i];
                 if (g == null || g.unitData == null) continue;
-                if (merged.ContainsKey(g.unitData))
-                    merged[g.unitData] += g.count;
+                UnitData shown = EnemyUnit(g.unitData);
+                if (shown == null) continue;
+                if (merged.ContainsKey(shown))
+                    merged[shown] += g.count;
                 else
-                    merged[g.unitData] = g.count;
+                    merged[shown] = g.count;
             }
 
             GameObject rowGO;
@@ -350,6 +352,13 @@ namespace TowerDefence.UI
 
             foreach (var kvp in merged)
                 CreateUnitIcon(rowGO.transform, kvp.Key, kvp.Value);
+        }
+
+        private static UnitData EnemyUnit(UnitData unitData)
+        {
+            if (SideController.Instance == null) return unitData;
+            if (unitData.side != SideController.Instance.GetPlayerSide()) return unitData;
+            return unitData.enemyCounterpart;
         }
 
         private void CreateUnitIcon(Transform parent, UnitData data, int count)
