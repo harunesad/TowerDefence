@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -85,7 +86,7 @@ namespace TowerDefence.UI
             if (restoreButton != null)
                 restoreButton.onClick.AddListener(() =>
                 {
-                    ShowStatus("Checking previous purchases...");
+                    ShowStatus(GameLoc.T("Checking previous purchases..."));
                     IAPManager.Instance?.RestorePurchases();
                 });
 
@@ -101,9 +102,9 @@ namespace TowerDefence.UI
                 Destroy(child.gameObject);
 
             var catalog = IAPManager.Instance.GetCatalog();
-            CreateCategorySection("BUNDLES & UPGRADES", ShopCategory.Bundles, catalog);
-            CreateCategorySection("KARMA PACKS", ShopCategory.Karma, catalog);
-            CreateCategorySection("CRYSTAL PACKS", ShopCategory.Crystals, catalog);
+            CreateCategorySection(GameLoc.T("BUNDLES & UPGRADES"), ShopCategory.Bundles, catalog);
+            CreateCategorySection(GameLoc.T("KARMA PACKS"), ShopCategory.Karma, catalog);
+            CreateCategorySection(GameLoc.T("CRYSTAL PACKS"), ShopCategory.Crystals, catalog);
         }
 
         private void CreateCategorySection(string headerTitle, ShopCategory category, IReadOnlyList<ShopProductDefinition> catalog)
@@ -146,13 +147,13 @@ namespace TowerDefence.UI
             card.productId = def.productId;
             card.name = "Card_" + def.productId;
             card.gameObject.SetActive(true);
-            if (card.title != null) card.title.text = def.title;
-            if (card.description != null) card.description.text = def.description;
+            if (card.title != null) card.title.text = GameLoc.T(def.title);
+            if (card.description != null) card.description.text = GameLoc.T(def.description);
             ApplyReward(card.karmaReward, card.karmaRewardText, def.karmaReward);
             ApplyReward(card.crystalReward, card.crystalRewardText, def.crystalReward);
             bool showBadge = !string.IsNullOrEmpty(def.badgeText);
             if (card.badge != null) card.badge.SetActive(showBadge);
-            if (showBadge && card.badgeText != null) card.badgeText.text = def.badgeText;
+            if (showBadge && card.badgeText != null) card.badgeText.text = GameLoc.T(def.badgeText);
 
             Sprite offerIcon = GetOfferIcon(def);
             if (card.icon != null)
@@ -169,11 +170,11 @@ namespace TowerDefence.UI
                 {
                     if (purchaseInFlight) return;
                     purchaseInFlight = true;
-                    ShowStatus("Processing " + def.title + "...");
+                    ShowStatus(GameLoc.F("{0} {1}...", GameLoc.T("Processing"), GameLoc.T(def.title)));
                     if (IAPManager.Instance == null)
                     {
                         purchaseInFlight = false;
-                        ShowStatus("Store is still connecting. Please try again.");
+                        ShowStatus(GameLoc.T("Store is still connecting. Please try again."));
                         return;
                     }
                     IAPManager.Instance.BuyProduct(capturedId);
@@ -203,7 +204,7 @@ namespace TowerDefence.UI
                 if (view.buyButton != null)
                     view.buyButton.interactable = !owned && !purchaseInFlight;
                 if (view.priceText != null)
-                    view.priceText.text = owned ? "OWNED" : IAPManager.Instance.GetLocalizedPrice(view.productId);
+                    view.priceText.text = owned ? GameLoc.T("OWNED") : IAPManager.Instance.GetLocalizedPrice(view.productId);
                 if (view.buttonImage != null)
                     view.buttonImage.color = owned ? new Color(0.45f, 0.45f, 0.45f, 1f) : Color.white;
             }
@@ -212,7 +213,7 @@ namespace TowerDefence.UI
         private void HandlePurchaseSucceeded(string productId)
         {
             purchaseInFlight = false;
-            ShowStatus("Purchase successful!");
+            ShowStatus(GameLoc.T("Purchase successful!"));
             RefreshAll();
         }
 

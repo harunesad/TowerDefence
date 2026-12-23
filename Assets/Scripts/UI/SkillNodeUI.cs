@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using TMPro;
 using TowerDefence.Data;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -87,7 +88,7 @@ namespace TowerDefence.UI
                 bool isImportant = data.crystalCost > 0;
                 
                 string typeStr = isActive ? "ACTIVE" : "PASSIVE";
-                typeText.text = typeStr;
+                typeText.text = GameLoc.T(typeStr);
 
                 if (isImportant)
                     typeText.color = new Color(0.2f, 0.8f, 1f);
@@ -162,7 +163,7 @@ namespace TowerDefence.UI
             }
             else if (!spellUnlock)
             {
-                costText.text = selected ? "ON" : "OFF";
+                costText.text = GameLoc.T(selected ? "ON" : "OFF");
                 costText.color = selected ? new Color(0.6f, 1f, 0.6f) : new Color(0.75f, 0.75f, 0.75f);
             }
         }

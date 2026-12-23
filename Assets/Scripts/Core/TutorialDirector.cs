@@ -6,6 +6,7 @@ using UnityEngine.UI;
 using TMPro;
 using TowerDefence.Data;
 using TowerDefence.Grid;
+using TowerDefence.Localization;
 using TowerDefence.UI;
 
 namespace TowerDefence.Core
@@ -1576,7 +1577,7 @@ namespace TowerDefence.Core
             EnsureCard();
             visibleId = id;
             root.SetActive(true);
-            bodyText.text = CardText(id, body);
+            bodyText.text = GameLoc.Apply(CardText(id, body));
             portrait.color = Color.white;
             panelImage.raycastTarget = false;
             portrait.raycastTarget = false;
@@ -3165,24 +3166,24 @@ namespace TowerDefence.Core
         {
             if (step == "hero_info" && !string.IsNullOrEmpty(TaughtHeroName))
                 return loadoutRead
-                    ? "Now select " + TaughtHeroName + "."
-                    : TaughtHeroName + " is this road's hero. Double-tap, read, then select.";
+                    ? GameLoc.F("Now select {0}.", GameLoc.T(TaughtHeroName))
+                    : GameLoc.F("{0} is this road's hero. Double-tap, read, then select.", GameLoc.T(TaughtHeroName));
             if (step == "unit_info")
             {
                 string unitName = CurrentLessonUnit();
                 if (string.IsNullOrEmpty(unitName)) unitName = TaughtBossName;
                 if (!string.IsNullOrEmpty(unitName))
                 {
-                    if (unitCursor > 0) return "Next up, " + unitName + ". Select them.";
+                    if (unitCursor > 0) return GameLoc.F("Next up, {0}. Select them.", GameLoc.T(unitName));
                     return loadoutRead
-                        ? "Now select " + unitName + "."
-                        : unitName + " is this road's soldier. Double-tap, read, then select.";
+                        ? GameLoc.F("Now select {0}.", GameLoc.T(unitName))
+                        : GameLoc.F("{0} is this road's soldier. Double-tap, read, then select.", GameLoc.T(unitName));
                 }
             }
             if (step == "spell_info" && !string.IsNullOrEmpty(TaughtSpellName))
                 return loadoutRead
-                    ? "Now select " + TaughtSpellName + "."
-                    : TaughtSpellName + " is this road's spell. Double-tap, read, then select it if you want.";
+                    ? GameLoc.F("Now select {0}.", GameLoc.T(TaughtSpellName))
+                    : GameLoc.F("{0} is this road's spell. Double-tap, read, then select it if you want.", GameLoc.T(TaughtSpellName));
             if (step == "skill_info")
                 return "Double-tap Dark Initiation. See what it is first.";
             if (step == "skill_info_top")

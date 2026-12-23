@@ -1,4 +1,5 @@
 using UnityEngine;
+using TowerDefence.Localization;
 using UnityEngine.UI;
 using TMPro;
 using TowerDefence.Core;
@@ -365,13 +366,13 @@ namespace TowerDefence.UI
 
             if (linkedHero.IsDead)
             {
-                WarningBannerUI.Show("HERO IS DEAD!");
+                WarningBannerUI.Show(GameLoc.T("HERO IS DEAD!"));
                 return;
             }
 
             if (linkedHero.AbilityCooldownRemaining > 0f)
             {
-                WarningBannerUI.Show("ABILITY IS ON COOLDOWN!");
+                WarningBannerUI.Show(GameLoc.T("ABILITY IS ON COOLDOWN!"));
                 return;
             }
 
@@ -397,7 +398,7 @@ namespace TowerDefence.UI
             {
                 abilityCooldownOverlay.fillAmount = 0f;
                 abilityCooldownOverlay.color = new Color(0, 0, 0, 0.2f);
-                abilityTimerText.text = "READY";
+                abilityTimerText.text = GameLoc.T("READY");
                 abilityTimerText.color = new Color(0.2f, 1f, 0.3f);
                 abilityIconImage.color = Color.white;
             }
@@ -405,7 +406,7 @@ namespace TowerDefence.UI
             {
                 abilityCooldownOverlay.fillAmount = max > 0 ? current / max : 0f;
                 abilityCooldownOverlay.color = new Color(0, 0, 0, 0.6f);
-                abilityTimerText.text = $"{HeroData.FormatSeconds(current)}s";
+                abilityTimerText.text = GameLoc.Seconds(HeroData.FormatSeconds(current));
                 abilityTimerText.color = Color.white;
                 abilityIconImage.color = new Color(0.5f, 0.5f, 0.5f, 1f);
             }
@@ -435,7 +436,7 @@ namespace TowerDefence.UI
         {
             if (index != slotIndex) return;
             if (respawnOverlay != null) respawnOverlay.fillAmount = current / max;
-            if (timerText != null) timerText.text = $"{Mathf.CeilToInt(current)}s";
+            if (timerText != null) timerText.text = GameLoc.Seconds(Mathf.CeilToInt(current));
         }
 
         private void OnHeroSelectionChanged(HeroUnit hero)

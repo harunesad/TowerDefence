@@ -1,5 +1,6 @@
 using UnityEngine;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.Data
 {
@@ -97,31 +98,31 @@ namespace TowerDefence.Data
             switch (abilityType)
             {
                 case HeroAbilityType.RallyHeal:
-                    return $"Restores {Percent(0.15f * power)}% of max health.";
+                    return GameLoc.F("Restores {0}% of max health.", Percent(0.15f * power));
                 case HeroAbilityType.HolyShield:
-                    return $"Restores {Percent(0.2f * power)}% of max health below 35%, and grants a shield for {Percent(0.35f * power)}%.";
+                    return GameLoc.F("Restores {0}% of max health below 35%, and grants a shield for {1}%.", Percent(0.2f * power), Percent(0.35f * power));
                 case HeroAbilityType.ArrowRain:
-                    return $"Deals {Percent(2f * power)}% attack damage in an area.";
+                    return GameLoc.F("Deals {0}% attack damage in an area.", Percent(2f * power));
                 case HeroAbilityType.SwiftStrike:
-                    return $"Deals {Percent(2.5f * power)}% attack damage.";
+                    return GameLoc.F("Deals {0}% attack damage.", Percent(2.5f * power));
                 case HeroAbilityType.FortifyTaunt:
-                    return "Taunts nearby enemies.";
+                    return GameLoc.T("Taunts nearby enemies.");
                 case HeroAbilityType.SolarSmite:
-                    return $"Deals {Percent(2f * power)}% attack damage around the hero.";
+                    return GameLoc.F("Deals {0}% attack damage around the hero.", Percent(2f * power));
                 case HeroAbilityType.LifeDrain:
-                    return $"Deals {Percent(1.5f * power)}% attack damage and restores half of it.";
+                    return GameLoc.F("Deals {0}% attack damage and restores half of it.", Percent(1.5f * power));
                 case HeroAbilityType.SoulExecute:
-                    return $"Deals {Percent(4f * power)}% attack damage to an enemy below 40% health.";
+                    return GameLoc.F("Deals {0}% attack damage to an enemy below 40% health.", Percent(4f * power));
                 case HeroAbilityType.GroundSlam:
-                    return $"Deals {Percent(2.2f * power)}% attack damage around the hero.";
+                    return GameLoc.F("Deals {0}% attack damage around the hero.", Percent(2.2f * power));
                 case HeroAbilityType.PlagueCloud:
-                    return $"Poisons for {Percent(0.5f * power)}% attack damage each second for 4s.";
+                    return GameLoc.F("Poisons for {0}% attack damage each second for 4s.", Percent(0.5f * power));
                 case HeroAbilityType.BoneArmor:
-                    return $"Grants a shield for {Percent(0.25f * power)}% of max health.";
+                    return GameLoc.F("Grants a shield for {0}% of max health.", Percent(0.25f * power));
                 case HeroAbilityType.ShadowStep:
-                    return $"Steps behind the target and deals {Percent(3f * power)}% attack damage.";
+                    return GameLoc.F("Steps behind the target and deals {0}% attack damage.", Percent(3f * power));
                 default:
-                    return abilityDescription;
+                    return GameLoc.T(abilityDescription);
             }
         }
 

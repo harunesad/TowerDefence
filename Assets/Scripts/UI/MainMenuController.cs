@@ -1,4 +1,5 @@
 using UnityEngine;
+using TowerDefence.Localization;
 using UnityEngine.UI;
 using DG.Tweening;
 using TowerDefence.Core;
@@ -111,7 +112,7 @@ namespace TowerDefence.UI
             {
                 if (available)
                 {
-                    dailyRewardTimerText.text = "CLAIM NOW!";
+                    dailyRewardTimerText.text = GameLoc.T("CLAIM NOW!");
                     dailyRewardTimerText.color = Color.green;
                 }
                 else
@@ -140,7 +141,7 @@ namespace TowerDefence.UI
 
             if (available)
             {
-                fortuneWheelTimerText.text = "SPIN NOW!";
+                fortuneWheelTimerText.text = GameLoc.T("SPIN NOW!");
                 fortuneWheelTimerText.color = Color.green;
             }
             else
@@ -150,7 +151,7 @@ namespace TowerDefence.UI
                 System.DateTime now = TowerDefence.Core.NetworkTimeManager.Instance != null ? TowerDefence.Core.NetworkTimeManager.Instance.GetCurrentLocalTime() : System.DateTime.Now;
                 System.TimeSpan remaining = nextTime - now;
                 
-                fortuneWheelTimerText.text = string.Format("{0:D2}h {1:D2}m {2:D2}s", remaining.Hours, remaining.Minutes, remaining.Seconds);
+                fortuneWheelTimerText.text = GameLoc.Clock(remaining.Hours, remaining.Minutes, remaining.Seconds);
                 fortuneWheelTimerText.color = Color.white;
             }
         }
@@ -451,7 +452,7 @@ namespace TowerDefence.UI
                 lRt.offsetMin = Vector2.zero;
                 lRt.offsetMax = Vector2.zero;
                 var tmp = lbl.GetComponent<TMPro.TextMeshProUGUI>();
-                tmp.text = "SHOP";
+                tmp.text = GameLoc.T("SHOP");
                 tmp.fontSize = 26f;
                 tmp.fontStyle = TMPro.FontStyles.Bold;
                 tmp.color = Color.white;

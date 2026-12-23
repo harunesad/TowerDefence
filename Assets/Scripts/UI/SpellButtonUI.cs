@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 using TowerDefence.Data;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -82,7 +83,7 @@ namespace TowerDefence.UI
                 cooldownOverlay.fillAmount = 1f; // Tamamen karart
                 button.interactable = false;
                 
-                costText.text = "USED";
+                costText.text = GameLoc.T("USED");
                 costText.color = Color.red;
                 iconImage.color = new Color(0.3f, 0.3f, 0.3f, 1f); // Koyu karart
             }
@@ -92,7 +93,7 @@ namespace TowerDefence.UI
                 button.interactable = false;
                 
                 // Bekleme suresindeyken saniye yazsin
-                costText.text = $"{remaining:F1}s";
+                costText.text = GameLoc.Seconds(remaining.ToString("F1"));
                 costText.color = Color.yellow;
                 iconImage.color = new Color(0.6f, 0.6f, 0.6f, 1f); // Hafif karart
             }
@@ -129,13 +130,13 @@ namespace TowerDefence.UI
             {
                 if (SpellManager.Instance.HasBeenUsed(spellData))
                 {
-                    WarningBannerUI.Show("SPELL ALREADY USED!");
+                    WarningBannerUI.Show(GameLoc.T("SPELL ALREADY USED!"));
                     return;
                 }
 
                 if (SpellManager.Instance.GetRemainingCooldown(spellData.spellID) > 0f)
                 {
-                    WarningBannerUI.Show("SPELL IS ON COOLDOWN!");
+                    WarningBannerUI.Show(GameLoc.T("SPELL IS ON COOLDOWN!"));
                     return;
                 }
 

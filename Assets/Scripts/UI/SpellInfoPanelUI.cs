@@ -1,4 +1,5 @@
 using UnityEngine;
+using TowerDefence.Localization;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using TMPro;
@@ -89,15 +90,15 @@ namespace TowerDefence.UI
             icoImg.preserveAspect = true;
             icoImg.raycastTarget = false;
 
-            CreateText("NameText", data.spellName, new Vector2(0, y), new Vector2(260, 22),
+            CreateText("NameText", GameLoc.T(data.spellName), new Vector2(0, y), new Vector2(260, 22),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 18, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.85f, 0.4f));
             y -= 26;
 
-            CreateText("TypeText", data.spellType.ToString(), new Vector2(0, y), new Vector2(260, 16),
+            CreateText("TypeText", GameLoc.T(data.spellType.ToString()), new Vector2(0, y), new Vector2(260, 16),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 12, FontStyles.Bold, TextAlignmentOptions.Center, new Color(0.6f, 0.8f, 1f));
             y -= 18;
 
-            CreateText("DescText", data.description, new Vector2(0, y), new Vector2(260, descLineCount * 16),
+            CreateText("DescText", GameLoc.T(data.description), new Vector2(0, y), new Vector2(260, descLineCount * 16),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 13, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.7f, 0.7f, 0.8f));
             y -= descLineCount * 16 + 4;
 
@@ -106,7 +107,7 @@ namespace TowerDefence.UI
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 14, FontStyles.Normal, TextAlignmentOptions.Center, Color.white);
             y -= 22;
 
-            string costText = $"{StatIcons.Price(data.side)} {data.manaCost}  |  {StatIcons.Time} {data.cooldown}s";
+            string costText = $"{StatIcons.Price(data.side)} {data.manaCost}  |  {StatIcons.Time} {GameLoc.Seconds(data.cooldown)}";
             CreateText("CostText", costText, new Vector2(0, y), new Vector2(260, 20),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),                 14, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.6f, 1f, 0.6f));
             RaiseAboveShade(gameObject);

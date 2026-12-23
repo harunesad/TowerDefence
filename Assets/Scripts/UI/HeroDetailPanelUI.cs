@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 using TowerDefence.Data;
 
 namespace TowerDefence.UI
@@ -107,14 +108,14 @@ namespace TowerDefence.UI
             // if (heroIcon != null) heroIcon.sprite = currentHero.GetIcon();  // Commented out
             // if (heroIcon != null) heroIcon.enabled = true;  // Commented out
             
-            if (heroNameText != null) heroNameText.text = currentHero.displayName;
-            if (sideText != null) sideText.text = currentHero.side.ToString().ToUpper();
+            if (heroNameText != null) heroNameText.text = GameLoc.T(currentHero.displayName);
+            if (sideText != null) sideText.text = GameLoc.T(currentHero.side.ToString().ToUpperInvariant());
 
             bool unlocked = MetaProgressionManager.Instance.IsHeroUnlocked(currentHero.heroID);
             int level = MetaProgressionManager.Instance.GetHeroLevel(currentHero.heroID);
 
             if (levelText != null)
-                levelText.text = unlocked ? $"Level {level} / {currentHero.maxUpgradeLevel}" : "Locked";
+                levelText.text = unlocked ? GameLoc.F("Level {0} / {1}", level, currentHero.maxUpgradeLevel) : GameLoc.T("Locked");
 
             MetaProgressionManager.Instance.GetHeroCombatStats(currentHero, out float hp, out float dmg, out float spd, out float rng, out float rate);
 
@@ -122,13 +123,13 @@ namespace TowerDefence.UI
             if (damageText != null) StatIcons.Set(damageText, $"{StatIcons.Damage} {dmg:0}");
             if (speedText != null) StatIcons.Set(speedText, $"{StatIcons.Move} {spd:0.00}");
             if (rangeText != null) StatIcons.Set(rangeText, $"{StatIcons.Range} {rng:0.0}");
-            if (attackRateText != null) StatIcons.Set(attackRateText, $"{StatIcons.Attack} {rate:0.00}/s");
+            if (attackRateText != null) StatIcons.Set(attackRateText, $"{StatIcons.Attack} {GameLoc.Rate(rate.ToString("0.00"))}");
 
-            if (abilityNameText != null) abilityNameText.text = $"Ability: {currentHero.abilityName}";
+            if (abilityNameText != null) abilityNameText.text = GameLoc.F("Ability: {0}", GameLoc.T(currentHero.abilityName));
             if (abilityDescText != null)
             {
                 int shownLevel = unlocked ? level : 1;
-                abilityDescText.text = $"{currentHero.AbilityDescriptionAtLevel(shownLevel)}\n{StatIcons.Time} {HeroData.FormatSeconds(currentHero.AbilityCooldownAtLevel(shownLevel))}s";
+                abilityDescText.text = $"{currentHero.AbilityDescriptionAtLevel(shownLevel)}\n{StatIcons.Time} {GameLoc.Seconds(HeroData.FormatSeconds(currentHero.AbilityCooldownAtLevel(shownLevel)))}";
                 StatIcons.Set(abilityDescText, abilityDescText.text);
             }
 
@@ -138,14 +139,14 @@ namespace TowerDefence.UI
             if (!unlocked)
             {
                 ShowHeroCost(currentHero.unlockKarmaCost, currentHero.unlockCrystalCost);
-                if (actionLabel != null) actionLabel.text = "UNLOCK HERO";
+                if (actionLabel != null) actionLabel.text = GameLoc.T("UNLOCK HERO");
                 if (actionButton != null) actionButton.interactable = karma >= currentHero.unlockKarmaCost && crystals >= currentHero.unlockCrystalCost;
             }
             else if (level >= currentHero.maxUpgradeLevel)
             {
                 ShowHeroCost(0, 0);
-                if (costText != null) costText.text = "Maximum level reached";
-                if (actionLabel != null) actionLabel.text = "MAX LEVEL";
+                if (costText != null) costText.text = GameLoc.T("Maximum level reached");
+                if (actionLabel != null) actionLabel.text = GameLoc.T("MAX LEVEL");
                 if (actionButton != null) actionButton.interactable = false;
             }
             else
@@ -153,7 +154,7 @@ namespace TowerDefence.UI
                 int karmaCost = currentHero.KarmaCostForNextLevel(level);
                 int crystalCost = currentHero.CrystalCostForNextLevel(level);
                 ShowHeroCost(karmaCost, crystalCost);
-                if (actionLabel != null) actionLabel.text = "UPGRADE";
+                if (actionLabel != null) actionLabel.text = GameLoc.T("UPGRADE");
                 if (actionButton != null) actionButton.interactable = karma >= karmaCost && crystals >= crystalCost;
             }
 

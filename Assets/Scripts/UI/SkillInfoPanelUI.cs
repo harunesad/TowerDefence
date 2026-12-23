@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using TMPro;
 using TowerDefence.Core;
 using TowerDefence.Data;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -91,20 +92,20 @@ namespace TowerDefence.UI
             icoImg.preserveAspect = true;
             icoImg.raycastTarget = false;
 
-            CreateText("NameText", data.skillName, new Vector2(0, y), new Vector2(340, 26),
+            CreateText("NameText", GameLoc.T(data.skillName), new Vector2(0, y), new Vector2(340, 26),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 20, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.85f, 0.4f));
             y -= 30;
 
             bool isActive = data.upgradeType == UpgradeType.UnlockSpell;
             string typeStr = isActive ? "ACTIVE" : "PASSIVE";
             Color typeColor = isActive ? new Color(1f, 0.8f, 0.2f) : Color.white;
-            CreateText("TypeText", typeStr, new Vector2(0, y), new Vector2(340, 18),
+            CreateText("TypeText", GameLoc.T(typeStr), new Vector2(0, y), new Vector2(340, 18),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 13, FontStyles.Bold, TextAlignmentOptions.Center, typeColor);
             y -= 24;
 
             if (!string.IsNullOrEmpty(blurb))
             {
-                CreateText("DescText", blurb, new Vector2(0, y), new Vector2(340, 36),
+                CreateText("DescText", GameLoc.T(blurb), new Vector2(0, y), new Vector2(340, 36),
                     new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 15, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.7f, 0.7f, 0.8f));
             }
 

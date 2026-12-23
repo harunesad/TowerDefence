@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 using System.Collections.Generic;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 using TowerDefence.Data;
 
 namespace TowerDefence.UI
@@ -54,15 +55,15 @@ namespace TowerDefence.UI
             LevelData level = CampaignManager.Instance.GetCurrentLevel();
             if (level != null && levelTitleText != null)
             {
-                string rawName = level.levelName.ToUpper();
+                string rawName = level.levelName;
                 if (rawName.Contains(":"))
                 {
                     string[] parts = rawName.Split(new char[] { ':' }, 2);
-                    levelTitleText.text = parts[0].Trim() + "\n" + parts[1].Trim();
+                    levelTitleText.text = GameLoc.T(parts[0].Trim()).ToUpper() + "\n" + GameLoc.T(parts[1].Trim()).ToUpper();
                 }
                 else
                 {
-                    levelTitleText.text = rawName;
+                    levelTitleText.text = GameLoc.T(rawName).ToUpper();
                 }
             }
 
@@ -168,7 +169,7 @@ namespace TowerDefence.UI
             }
 
             if (heroLoadoutHint != null)
-                heroLoadoutHint.text = "SELECT HEROES (Max 2)";
+                heroLoadoutHint.text = GameLoc.T("SELECT HEROES (Max 2)");
         }
 
         private void PopulateSpellLoadout(Side side)
@@ -310,13 +311,13 @@ namespace TowerDefence.UI
 
             if (unitLoadoutHint != null)
             {
-                unitLoadoutHint.text = normalOk ? "NORMAL UNITS (4/4)" : $"SELECT 4 NORMAL UNITS! ({normalCount}/4)";
+                unitLoadoutHint.text = normalOk ? GameLoc.T("NORMAL UNITS (4/4)") : GameLoc.F("SELECT 4 NORMAL UNITS! ({0}/4)", normalCount);
                 unitLoadoutHint.color = normalOk ? Color.green : Color.red;
             }
 
             if (bossLoadoutHint != null)
             {
-                bossLoadoutHint.text = bossOk ? "BOSS UNIT (1/1)" : $"SELECT 1 BOSS UNIT! ({bossCount}/1)";
+                bossLoadoutHint.text = bossOk ? GameLoc.T("BOSS UNIT (1/1)") : GameLoc.F("SELECT 1 BOSS UNIT! ({0}/1)", bossCount);
                 bossLoadoutHint.color = bossOk ? Color.green : Color.red;
             }
 
@@ -587,11 +588,11 @@ namespace TowerDefence.UI
             if (normalCount != 4 || bossCount != 1)
             {
                 if (normalCount != 4 && bossCount != 1)
-                    WarningBannerUI.Show("SELECT 4 NORMAL UNITS AND 1 BOSS UNIT!");
+                    WarningBannerUI.Show(GameLoc.T("SELECT 4 NORMAL UNITS AND 1 BOSS UNIT!"));
                 else if (normalCount != 4)
-                    WarningBannerUI.Show($"SELECT EXACTLY 4 NORMAL UNITS! ({normalCount}/4)");
+                    WarningBannerUI.Show(GameLoc.F("SELECT EXACTLY 4 NORMAL UNITS! ({0}/4)", normalCount));
                 else
-                    WarningBannerUI.Show("SELECT 1 BOSS UNIT!");
+                    WarningBannerUI.Show(GameLoc.T("SELECT 1 BOSS UNIT!"));
 
                 RefreshStartMatchButton();
                 return;

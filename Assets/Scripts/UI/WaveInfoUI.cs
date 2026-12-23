@@ -1,7 +1,9 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System.Globalization;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 using TowerDefence.Data;
 using TowerDefence.Combat;
 using System.Collections.Generic;
@@ -276,14 +278,14 @@ namespace TowerDefence.UI
 
             int waveIndex = PhaseManager.Instance != null ? PhaseManager.Instance.GetCurrentWaveIndex() : 0;
 
-            AddWaveSection($"Wave {waveIndex + 1} (Current)", waveIndex < level.waves.Count ? level.waves[waveIndex] : null);
+            AddWaveSection(GameLoc.F("Wave {0} (Current)", waveIndex + 1), waveIndex < level.waves.Count ? level.waves[waveIndex] : null);
 
             int plannedWaves = CampaignManager.Instance != null
                 ? CampaignManager.Instance.GetPlannedWaveCount(level)
                 : level.waves.Count;
             int nextIndex = waveIndex + 1;
             if (nextIndex < plannedWaves && nextIndex < level.waves.Count)
-                AddWaveSection($"Wave {nextIndex + 1} (Next)", level.waves[nextIndex]);
+                AddWaveSection(GameLoc.F("Wave {0} (Next)", nextIndex + 1), level.waves[nextIndex]);
 
             RectTransform crt = content.GetComponent<RectTransform>();
             float h = content.GetComponent<VerticalLayoutGroup>().preferredHeight + 20f;
@@ -511,11 +513,11 @@ namespace TowerDefence.UI
             float y = -12f;
             float lineH = 24f;
 
-            AddStatText("Title", data.unitName, 16f, FontStyles.Bold, new Vector2(12f, y), Color.white);
+            AddStatText("Title", GameLoc.T(data.unitName), 16f, FontStyles.Bold, new Vector2(12f, y), Color.white);
             y -= lineH;
 
             Color diffColor = diffLevel == 1 ? new Color(0.4f, 0.85f, 0.4f) : (diffLevel == 2 ? new Color(1f, 0.8f, 0.2f) : new Color(1f, 0.35f, 0.35f));
-            AddStatText("Difficulty", $"Difficulty: {diffName} (x{diffMult:F1})", 13f, FontStyles.Bold, new Vector2(12f, y), diffColor);
+            AddStatText("Difficulty", GameLoc.F("Difficulty: {0} (x{1})", GameLoc.T(diffName), diffMult.ToString("0.0", CultureInfo.InvariantCulture)), 13f, FontStyles.Bold, new Vector2(12f, y), diffColor);
             y -= lineH + 4f;
 
             AddStatText("Health", $"{StatIcons.Health} {Mathf.RoundToInt(finalHealth)}", 16f, FontStyles.Normal, new Vector2(12f, y), Color.white);

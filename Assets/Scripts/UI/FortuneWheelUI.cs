@@ -4,6 +4,7 @@ using TMPro;
 using System;
 using System.Collections;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -141,16 +142,16 @@ namespace TowerDefence.UI
             if (MetaProgressionManager.Instance == null) return "";
 
             long lastTimeTicks = MetaProgressionManager.Instance.GetLastFortuneWheelTime();
-            if (lastTimeTicks == 0) return "Available Now!";
+            if (lastTimeTicks == 0) return GameLoc.T("Available Now!");
 
             DateTime lastTime = new DateTime(lastTimeTicks);
             DateTime nextTime = lastTime.AddDays(1).Date;
             DateTime now = NetworkTimeManager.Instance != null ? NetworkTimeManager.Instance.GetCurrentLocalTime() : DateTime.Now;
             TimeSpan remaining = nextTime - now;
 
-            if (remaining.Ticks <= 0) return "Available Now!";
+            if (remaining.Ticks <= 0) return GameLoc.T("Available Now!");
 
-            return string.Format("{0:D2}h {1:D2}m {2:D2}s", remaining.Hours, remaining.Minutes, remaining.Seconds);
+            return GameLoc.Clock(remaining.Hours, remaining.Minutes, remaining.Seconds);
         }
 
         private void UpdateUI()
@@ -163,22 +164,22 @@ namespace TowerDefence.UI
             if (freeAvailable)
             {
                 if (spinButton != null) spinButton.interactable = true;
-                if (btnText != null) btnText.text = "SPIN";
-                statusMsg = "Spin to Win!";
+                if (btnText != null) btnText.text = GameLoc.T("SPIN");
+                statusMsg = GameLoc.T("Spin to Win!");
             }
             else if (adAvailable)
             {
                 // No free spin, but can spin by watching an ad
                 if (spinButton != null) spinButton.interactable = true;
-                if (btnText != null) btnText.text = "WATCH AD";
-                statusMsg = "Watch Ad for Extra Spin!";
+                if (btnText != null) btnText.text = GameLoc.T("WATCH AD");
+                statusMsg = GameLoc.T("Watch Ad for Extra Spin!");
             }
             else
             {
                 // Both spins consumed
                 if (spinButton != null) spinButton.interactable = false;
-                if (btnText != null) btnText.text = "NO SPINS";
-                statusMsg = "Next Spin: " + GetTimeToNextSpin();
+                if (btnText != null) btnText.text = GameLoc.T("NO SPINS");
+                statusMsg = GameLoc.F("Next Spin: {0}", GetTimeToNextSpin());
             }
 
             SetCombinedRewardText(statusMsg);
@@ -224,7 +225,7 @@ namespace TowerDefence.UI
             // Continuously update remaining time (if wheel isn't spinning and neither free nor ad spin is available)
             if (!isSpinning && !IsSpinAvailable() && !IsAdSpinAvailable())
             {
-                string statusMsg = "Next Spin: " + GetTimeToNextSpin();
+                string statusMsg = GameLoc.F("Next Spin: {0}", GetTimeToNextSpin());
                 SetCombinedRewardText(statusMsg);
             }
         }
@@ -253,24 +254,24 @@ namespace TowerDefence.UI
                     if (rewardText != null)
                     {
                         RestoreRewardFont();
-                        rewardText.text = "Loading Ad...";
+                        rewardText.text = GameLoc.T("Loading Ad...");
                         CurrencyRowView.Apply(rewardText.transform, 0, 0, false);
                     }
                     AdManager.Instance.ShowRewardedAd(
                         onSuccess: () => { StartCoroutine(SpinRoutine(isFreeSpin: false)); },
-                        onFailed: () => ShowRewardWarning("Ad Failed. Try again.")
+                        onFailed: () => ShowRewardWarning(GameLoc.T("Ad Failed. Try again."))
                     );
                 }
                 else
                 {
-                    ShowRewardWarning("Ad System Offline");
+                    ShowRewardWarning(GameLoc.T("Ad System Offline"));
                 }
             }
             else
             {
                 // No spins available (normally unreachable button click safeguard)
                 if (rewardText != null)
-                    rewardText.text = "Next Spin: " + GetTimeToNextSpin();
+                    rewardText.text = GameLoc.F("Next Spin: {0}", GetTimeToNextSpin());
             }
         }
         
@@ -299,7 +300,7 @@ namespace TowerDefence.UI
             if (rewardText != null)
             {
                 RestoreRewardFont();
-                rewardText.text = "Spinning...";
+                rewardText.text = GameLoc.T("Spinning...");
                 CurrencyRowView.Apply(rewardText.transform, 0, 0, false);
             }
             

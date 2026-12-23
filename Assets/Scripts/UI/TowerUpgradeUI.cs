@@ -5,6 +5,7 @@ using TowerDefence.Combat;
 using TowerDefence.Data;
 using TowerDefence.Core;
 using TowerDefence.Grid;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -711,7 +712,7 @@ namespace TowerDefence.UI
         private string BuildActionText(RingAction action)
         {
             TowerData data = currentTower.GetTowerData();
-            string name = data != null ? data.towerName : currentTower.name;
+            string name = GameLoc.T(data != null ? data.towerName : currentTower.name);
 
             switch (action)
             {
@@ -724,11 +725,11 @@ namespace TowerDefence.UI
                 case RingAction.SpecB:
                     return BuildSpecText(1);
                 case RingAction.Sell:
-                    return $"{name}\nSell\n{StatIcons.Price(data != null ? data.side : currentTower.GetSide())} {currentTower.GetSellRefund()}";
+                    return $"{name}\n{GameLoc.T("Sell")}\n{StatIcons.Price(data != null ? data.side : currentTower.GetSide())} {currentTower.GetSellRefund()}";
                 case RingAction.Priority:
                     if (currentTower is BarracksTower)
-                        return $"{name}\nMove\nChoose a rally point";
-                    return $"{name}\nTarget: {PriorityLabel(currentTower.GetTargetingPriority())}";
+                        return $"{name}\n{GameLoc.T("Move")}\n{GameLoc.T("Choose a rally point")}";
+                    return $"{name}\n{GameLoc.F("Target: {0}", GameLoc.T(PriorityLabel(currentTower.GetTargetingPriority())))}";
                 default:
                     return name;
             }
@@ -736,15 +737,15 @@ namespace TowerDefence.UI
 
         private string BuildInfoText(string name, TowerData data)
         {
-            string text = $"{name}\nLv {currentTower.CurrentLevel}\n{StatIcons.Health} {currentTower.GetCurrentHealth():0}/{currentTower.GetMaxHealth():0}";
+            string text = $"{name}\n{GameLoc.F("Lv {0}", currentTower.CurrentLevel)}\n{StatIcons.Health} {currentTower.GetCurrentHealth():0}/{currentTower.GetMaxHealth():0}";
 
             if (currentTower is BarracksTower barracks)
             {
-                text += $"\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {barracks.respawnDelay:0}s";
+                text += $"\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {GameLoc.Seconds(barracks.respawnDelay.ToString("0"))}";
                 if (barracks.soldierData != null)
                 {
                     barracks.GetSoldierCombatStats(out float health, out float damage, out float attackRate);
-                    text += $"\n{barracks.soldierData.unitName}\n{StatIcons.Health} {health:0}\n{StatIcons.Damage} {damage:0.#}\n{StatIcons.Attack} {attackRate:0.00}/s";
+                    text += $"\n{GameLoc.T(barracks.soldierData.unitName)}\n{StatIcons.Health} {health:0}\n{StatIcons.Damage} {damage:0.#}\n{StatIcons.Attack} {GameLoc.Rate(attackRate.ToString("0.00"))}";
                 }
                 return text;
             }
@@ -757,7 +758,7 @@ namespace TowerDefence.UI
                 return text;
             }
 
-            text += $"\n{StatIcons.Damage} {currentTower.GetCurrentDamage():0}\n{StatIcons.Range} {currentTower.GetCurrentRange():0.#}\n{StatIcons.Attack} {currentTower.GetCurrentFireRate():0.##}/s";
+            text += $"\n{StatIcons.Damage} {currentTower.GetCurrentDamage():0}\n{StatIcons.Range} {currentTower.GetCurrentRange():0.#}\n{StatIcons.Attack} {GameLoc.Rate(currentTower.GetCurrentFireRate().ToString("0.##"))}";
             if (data == null) return text;
             if (data.isArtillery && data.explosionRadius > 0f)
                 text += $"\n{StatIcons.Area} {data.explosionRadius:0.#}";
@@ -769,18 +770,18 @@ namespace TowerDefence.UI
         private string BuildUpgradeText(string name, TowerData data)
         {
             if (currentTower.CurrentLevel >= 3 || data == null)
-                return $"{name}\nLv {currentTower.CurrentLevel}";
+                return $"{name}\n{GameLoc.F("Lv {0}", currentTower.CurrentLevel)}";
 
             int next = currentTower.CurrentLevel + 1;
-            string text = $"{name}\nLv {currentTower.CurrentLevel} > {next}\n{StatIcons.Price(data.side)} {data.upgradeCost}\n{StatIcons.Health} {currentTower.HealthForLevel(next):0}";
+            string text = $"{name}\n{GameLoc.F("Lv {0}", currentTower.CurrentLevel)} > {next}\n{StatIcons.Price(data.side)} {data.upgradeCost}\n{StatIcons.Health} {currentTower.HealthForLevel(next):0}";
 
             if (currentTower is BarracksTower barracks)
             {
-                text += $"\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {barracks.RespawnDelayForLevel(next):0}s";
+                text += $"\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {GameLoc.Seconds(barracks.RespawnDelayForLevel(next).ToString("0"))}";
                 if (barracks.soldierData != null)
                 {
                     barracks.GetSoldierCombatStats(barracks.PowerForLevel(next), out float health, out float damage, out float attackRate);
-                    text += $"\n{barracks.soldierData.unitName}\n{StatIcons.Health} {health:0}\n{StatIcons.Damage} {damage:0.#}\n{StatIcons.Attack} {attackRate:0.00}/s";
+                    text += $"\n{GameLoc.T(barracks.soldierData.unitName)}\n{StatIcons.Health} {health:0}\n{StatIcons.Damage} {damage:0.#}\n{StatIcons.Attack} {GameLoc.Rate(attackRate.ToString("0.00"))}";
                 }
                 return text;
             }
@@ -798,7 +799,7 @@ namespace TowerDefence.UI
                 * Tower.DamageLevelScale(next);
             float rangeLevel = 1f + (currentTower.CurrentLevel - 1) * 0.2f;
             float nextRange = currentTower.GetCurrentRange() / Mathf.Max(0.01f, rangeLevel) * (1f + (next - 1) * 0.2f);
-            text += $"\n{StatIcons.Damage} {nextDamage:0}\n{StatIcons.Range} {nextRange:0.#}\n{StatIcons.Attack} {currentTower.GetCurrentFireRate():0.##}/s";
+            text += $"\n{StatIcons.Damage} {nextDamage:0}\n{StatIcons.Range} {nextRange:0.#}\n{StatIcons.Attack} {GameLoc.Rate(currentTower.GetCurrentFireRate().ToString("0.##"))}";
             if (data.isArtillery && data.explosionRadius > 0f)
                 text += $"\n{StatIcons.Area} {data.explosionRadius:0.#}";
             else if (data.isSlowTower)
@@ -813,15 +814,15 @@ namespace TowerDefence.UI
             TowerData spec = specs[index];
             BarracksTower barracks = spec.prefab != null ? spec.prefab.GetComponent<BarracksTower>() : null;
             if (barracks != null)
-                return $"{spec.towerName}\n{StatIcons.Price(spec.side)} {spec.cost}\n{StatIcons.Health} {spec.health:0}\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {barracks.respawnDelay:0}s";
+                return $"{GameLoc.T(spec.towerName)}\n{StatIcons.Price(spec.side)} {spec.cost}\n{StatIcons.Health} {spec.health:0}\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {GameLoc.Seconds(barracks.respawnDelay.ToString("0"))}";
 
             if (spec.isAuraTower)
             {
                 float scale = spec.AuraLevelScale(currentTower.CurrentLevel + 1);
-                return $"{spec.towerName}\n{StatIcons.Price(spec.side)} {spec.cost}\n{StatIcons.Health} {spec.health:0}\n{StatIcons.Range} {spec.auraRadius * scale:0.#}\n{StatIcons.AuraBonus(spec.auraDamageBonus * scale, spec.auraFireRateBonus * scale)}";
+                return $"{GameLoc.T(spec.towerName)}\n{StatIcons.Price(spec.side)} {spec.cost}\n{StatIcons.Health} {spec.health:0}\n{StatIcons.Range} {spec.auraRadius * scale:0.#}\n{StatIcons.AuraBonus(spec.auraDamageBonus * scale, spec.auraFireRateBonus * scale)}";
             }
 
-            string text = $"{spec.towerName}\n{StatIcons.Price(spec.side)} {spec.cost}\n{StatIcons.Damage} {spec.damage:0}\n{StatIcons.Range} {spec.range:0.#}\n{StatIcons.Attack} {spec.fireRate:0.##}/s\n{StatIcons.Health} {spec.health:0}";
+            string text = $"{GameLoc.T(spec.towerName)}\n{StatIcons.Price(spec.side)} {spec.cost}\n{StatIcons.Damage} {spec.damage:0}\n{StatIcons.Range} {spec.range:0.#}\n{StatIcons.Attack} {GameLoc.Rate(spec.fireRate.ToString("0.##"))}\n{StatIcons.Health} {spec.health:0}";
             if (spec.isArtillery && spec.explosionRadius > 0f)
                 text += $"\n{StatIcons.Area} {spec.explosionRadius:0.#}";
             else if (spec.isSlowTower)

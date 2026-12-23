@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -122,11 +123,11 @@ namespace TowerDefence.UI
             if (timerText != null)
             {
                 if (currentDay >= 30)
-                    timerText.text = "ALL REWARDS COLLECTED!";
+                    timerText.text = GameLoc.T("ALL REWARDS COLLECTED!");
                 else if (monthComplete)
-                    timerText.text = "30 DAYS OVER";
+                    timerText.text = GameLoc.T("30 DAYS OVER");
                 else if (pending > 0)
-                    timerText.text = "CLAIM NOW!";
+                    timerText.text = GameLoc.T("CLAIM NOW!");
                 else
                     timerText.text = drm.GetTimeToNextReward();
             }
@@ -134,15 +135,15 @@ namespace TowerDefence.UI
             if (infoText != null)
             {
                 if (currentDay >= 30)
-                    infoText.text = "You have completed all 30 days!";
+                    infoText.text = GameLoc.T("You have completed all 30 days!");
                 else if (monthComplete)
-                    infoText.text = "The 30 days from your first claim are over.";
+                    infoText.text = GameLoc.T("The 30 days from your first claim are over.");
                 else if (pending > 1)
-                    infoText.text = $"Days {currentDay + 1}-{currentDay + pending} rewards are ready!";
+                    infoText.text = GameLoc.F("Days {0}-{1} rewards are ready!", currentDay + 1, currentDay + pending);
                 else if (pending == 1)
-                    infoText.text = $"Day {currentDay + 1} reward is ready!";
+                    infoText.text = GameLoc.F("Day {0} reward is ready!", currentDay + 1);
                 else
-                    infoText.text = $"Day {currentDay + 1} - Next reward at midnight:";
+                    infoText.text = GameLoc.F("Day {0} - Next reward at midnight:", currentDay + 1);
             }
 
             if (claimButton != null)
@@ -157,7 +158,7 @@ namespace TowerDefence.UI
             string status = drm.GetDayStatus(index);
 
             TextMeshProUGUI dayText = cell.transform.Find("DayText")?.GetComponent<TextMeshProUGUI>();
-            if (dayText != null) dayText.text = $"Day {tier.dayNumber}";
+            if (dayText != null) dayText.text = GameLoc.F("Day {0}", tier.dayNumber);
 
             TextMeshProUGUI amountText = cell.transform.Find("RewardText")?.GetComponent<TextMeshProUGUI>();
 
@@ -177,10 +178,10 @@ namespace TowerDefence.UI
             {
                 switch (status)
                 {
-                    case "claimed":   statusText.text = "DONE"; break;
-                    case "available": statusText.text = "TODAY"; break;
-                    case "waiting":   statusText.text = "WAIT"; break;
-                    default:          statusText.text = "LOCK"; break;
+                    case "claimed":   statusText.text = GameLoc.T("DONE"); break;
+                    case "available": statusText.text = GameLoc.T("TODAY"); break;
+                    case "waiting":   statusText.text = GameLoc.T("WAIT"); break;
+                    default:          statusText.text = GameLoc.T("LOCK"); break;
                 }
             }
 
@@ -207,7 +208,7 @@ namespace TowerDefence.UI
             if (drm.ClaimReward(out int karma, out int crystal))
             {
                 RefreshUI();
-                WarningBannerUI.Show("DAILY REWARD CLAIMED!", 2.5f, new Color(0.2f, 1f, 0.4f, 1f), true);
+                WarningBannerUI.Show(GameLoc.T("DAILY REWARD CLAIMED!"), 2.5f, new Color(0.2f, 1f, 0.4f, 1f), true);
                 if (TutorialDirector.Instance != null)
                     TutorialDirector.Instance.OnDailyClaimed();
             }

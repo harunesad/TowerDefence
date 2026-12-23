@@ -3,6 +3,7 @@ using TMPro;
 using TowerDefence.Combat;
 using TowerDefence.Core;
 using TowerDefence.Data;
+using TowerDefence.Localization;
 using System.Collections.Generic;
 using UnityEngine.UI;
 
@@ -190,7 +191,7 @@ namespace TowerDefence.UI
                 iconImg.sprite = data.icon;
                 data.compendiumIcon.ApplyTo(iconImg);
             }
-            if (nameTxt != null) nameTxt.text = data.unitName;
+            if (nameTxt != null) nameTxt.text = GameLoc.T(data.unitName);
             if (btn != null)
             {
                 btn.onClick.RemoveAllListeners();
@@ -204,22 +205,22 @@ namespace TowerDefence.UI
             if (detailPanel != null) detailPanel.SetActive(true);
             if (AudioManager.Instance != null && pageSFX != null) AudioManager.Instance.PlaySFX(pageSFX);
             if (detailIcon != null) detailIcon.sprite = data.icon;
-            if (detailName != null) detailName.text = data.unitName;
+            if (detailName != null) detailName.text = GameLoc.T(data.unitName);
             if (detailStats != null)
             {
                 float strike = Unit.ResolveAttackDamage(data, 1f / 3f);
-                detailStats.text = $"{StatIcons.Health} {data.maxHealth}\n{StatIcons.Damage} {strike.ToString("0.#")}\n{StatIcons.Move} {data.moveSpeed}\n{StatIcons.Attack} {data.attackRate:F2}/s";
+                detailStats.text = $"{StatIcons.Health} {data.maxHealth}\n{StatIcons.Damage} {strike.ToString("0.#")}\n{StatIcons.Move} {data.moveSpeed}\n{StatIcons.Attack} {GameLoc.Rate(data.attackRate.ToString("F2"))}";
                 StatIcons.Set(detailStats, detailStats.text);
             }
             if (detailLore != null)
             {
                 if (!string.IsNullOrEmpty(data.loreDescription))
                 {
-                    detailLore.text = data.loreDescription;
+                    detailLore.text = GameLoc.T(data.loreDescription);
                 }
                 else
                 {
-                    detailLore.text = data.side == Side.Light ? "A brave defender of the light." : "A corrupted creature of the dark.";
+                    detailLore.text = GameLoc.T(data.side == Side.Light ? "A brave defender of the light." : "A corrupted creature of the dark.");
                 }
             }
             if (TutorialDirector.Instance != null)

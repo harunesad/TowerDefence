@@ -3,6 +3,7 @@ using UnityEngine.SceneManagement;
 using System;
 using TowerDefence.Combat;
 using TowerDefence.Data;
+using TowerDefence.Localization;
 
 namespace TowerDefence.Core
 {
@@ -172,7 +173,7 @@ namespace TowerDefence.Core
 
                     if (bonus > 0)
                     {
-                        TowerDefence.UI.WarningBannerUI.Show($"EARLY CALL BONUS! +{bonus} {icon}", 2.5f, new Color(1f, 0.85f, 0.2f, 1f), true);
+                        TowerDefence.UI.WarningBannerUI.Show(GameLoc.F("EARLY CALL BONUS! +{0}", bonus) + " " + icon, 2.5f, new Color(1f, 0.85f, 0.2f, 1f), true);
                     }
                 }
 

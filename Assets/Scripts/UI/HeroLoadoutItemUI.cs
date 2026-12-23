@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using TMPro;
 using TowerDefence.Data;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -29,7 +30,7 @@ namespace TowerDefence.UI
                 iconImage.sprite = data.GetIcon();
                 data.loadoutIcon.ApplyTo(iconImage);
             }
-            if (nameText != null) nameText.text = data.displayName;
+            if (nameText != null) nameText.text = GameLoc.T(data.displayName);
             if (button != null)
             {
                 button.onClick.RemoveAllListeners();
@@ -114,7 +115,7 @@ namespace TowerDefence.UI
             {
                 if (MetaProgressionManager.Instance.GetEquippedHeroIDs().Count >= 2)
                 {
-                    WarningBannerUI.Show("MAX 2 HEROES ALLOWED!");
+                    WarningBannerUI.Show(GameLoc.T("MAX 2 HEROES ALLOWED!"));
                     return;
                 }
                 MetaProgressionManager.Instance.EquipHero(heroData.heroID);
@@ -134,7 +135,7 @@ namespace TowerDefence.UI
             if (levelText != null)
             {
                 int level = MetaProgressionManager.Instance.GetHeroLevel(heroData.heroID);
-                levelText.text = $"Lv.{level}";
+                levelText.text = GameLoc.F("Lv.{0}", level);
             }
         }
 

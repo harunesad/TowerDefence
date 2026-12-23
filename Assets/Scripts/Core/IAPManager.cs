@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Purchasing;
 using UnityEngine.Purchasing.Extension;
+using TowerDefence.Localization;
 
 namespace TowerDefence.Core
 {
@@ -283,7 +284,7 @@ namespace TowerDefence.Core
             if (IsOwned(productId))
             {
                 Debug.Log($"[IAPManager] Product already owned: {productId}");
-                OnInfoMessage?.Invoke("Already owned.");
+                OnInfoMessage?.Invoke(GameLoc.T("Already owned."));
                 return;
             }
 
@@ -291,7 +292,7 @@ namespace TowerDefence.Core
             {
                 Debug.LogWarning("[IAPManager] Store not initialized yet. Retrying...");
                 InitializePurchasing();
-                OnPurchaseFailedEvent?.Invoke(productId, "Store is still connecting. Please try again.");
+                OnPurchaseFailedEvent?.Invoke(productId, GameLoc.T("Store is still connecting. Please try again."));
                 return;
             }
 
@@ -304,7 +305,7 @@ namespace TowerDefence.Core
             else
             {
                 Debug.LogWarning($"[IAPManager] Product not available: {productId}");
-                OnPurchaseFailedEvent?.Invoke(productId, "Product is currently unavailable.");
+                OnPurchaseFailedEvent?.Invoke(productId, GameLoc.T("Product is currently unavailable."));
             }
         }
 
@@ -313,24 +314,24 @@ namespace TowerDefence.Core
             if (!IsInitialized())
             {
                 InitializePurchasing();
-                OnInfoMessage?.Invoke("Store is still connecting. Please try again.");
+                OnInfoMessage?.Invoke(GameLoc.T("Store is still connecting. Please try again."));
                 return;
             }
 
             if (Application.platform == RuntimePlatform.IPhonePlayer || Application.platform == RuntimePlatform.OSXPlayer)
             {
                 var apple = extensionProvider.GetExtension<IAppleExtensions>();
-                OnInfoMessage?.Invoke("Checking previous purchases...");
+                OnInfoMessage?.Invoke(GameLoc.T("Checking previous purchases..."));
                 apple.RestoreTransactions((result, error) =>
                 {
                     Debug.Log($"[IAPManager] Apple restore result: {result}, error: {error}");
-                    OnInfoMessage?.Invoke(result ? "Purchases restored." : "No purchases to restore.");
+                    OnInfoMessage?.Invoke(result ? GameLoc.T("Purchases restored.") : GameLoc.T("No purchases to restore."));
                 });
             }
             else
             {
                 int granted = SyncOwnedNonConsumables();
-                OnInfoMessage?.Invoke(granted > 0 ? "Purchases restored." : "No purchases to restore.");
+                OnInfoMessage?.Invoke(granted > 0 ? GameLoc.T("Purchases restored.") : GameLoc.T("No purchases to restore."));
                 OnStoreInitialized?.Invoke();
             }
         }
@@ -342,7 +343,7 @@ namespace TowerDefence.Core
                 int granted = SyncOwnedNonConsumables();
                 ownershipSynced = true;
                 if (granted > 0)
-                    OnInfoMessage?.Invoke("Purchases restored.");
+                    OnInfoMessage?.Invoke(GameLoc.T("Purchases restored."));
             }
 
             if (pendingPurchases.Count == 0 || storeController == null || MetaProgressionManager.Instance == null)
@@ -453,8 +454,10 @@ namespace TowerDefence.Core
         static string PurchaseFailureText(PurchaseFailureReason reason, string message)
         {
             if (reason == PurchaseFailureReason.UserCancelled)
-                return "Purchase cancelled.";
-            return string.IsNullOrEmpty(message) ? reason.ToString() : message;
+                return GameLoc.T("Purchase cancelled.");
+            if (reason == PurchaseFailureReason.ProductUnavailable)
+                return GameLoc.T("Product is currently unavailable.");
+            return GameLoc.T("Purchase failed.");
         }
 
         public void OnPurchaseFailed(Product product, PurchaseFailureReason failureReason)

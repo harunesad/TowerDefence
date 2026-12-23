@@ -1,6 +1,7 @@
 using UnityEngine;
 using TowerDefence.Data;
 using TowerDefence.Combat;
+using TowerDefence.Localization;
 using TowerDefence.Core;
 using TowerDefence.Grid;
 using System.Collections.Generic;
@@ -338,12 +339,12 @@ namespace TowerDefence.UI
         {
             BarracksTower barracks = data.prefab != null ? data.prefab.GetComponent<BarracksTower>() : null;
             if (barracks != null)
-                return $"{data.towerName}\n{StatIcons.Health} {data.health:0}\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {barracks.respawnDelay:0}s";
+                return $"{GameLoc.T(data.towerName)}\n{StatIcons.Health} {data.health:0}\n{StatIcons.Soldiers} {barracks.soldierCount}\n{StatIcons.Time} {GameLoc.Seconds(barracks.respawnDelay.ToString("0"))}";
 
             if (data.isAuraTower)
-                return $"{data.towerName}\n{StatIcons.Health} {data.health:0}\n{StatIcons.Range} {data.auraRadius:0.#}\n{StatIcons.AuraBonus(data.auraDamageBonus, data.auraFireRateBonus)}";
+                return $"{GameLoc.T(data.towerName)}\n{StatIcons.Health} {data.health:0}\n{StatIcons.Range} {data.auraRadius:0.#}\n{StatIcons.AuraBonus(data.auraDamageBonus, data.auraFireRateBonus)}";
 
-            string text = $"{data.towerName}\n{StatIcons.Damage} {data.damage:0}\n{StatIcons.Range} {data.range:0.#}\n{StatIcons.Attack} {data.fireRate:0.##}/s\n{StatIcons.Health} {data.health:0}";
+            string text = $"{GameLoc.T(data.towerName)}\n{StatIcons.Damage} {data.damage:0}\n{StatIcons.Range} {data.range:0.#}\n{StatIcons.Attack} {GameLoc.Rate(data.fireRate.ToString("0.##"))}\n{StatIcons.Health} {data.health:0}";
             if (data.isArtillery && data.explosionRadius > 0f)
                 text += $"\n{StatIcons.Area} {data.explosionRadius:0.#}";
             else if (data.isSlowTower)

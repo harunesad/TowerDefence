@@ -113,7 +113,7 @@ namespace TowerDefence.Combat
 
             if (AudioManager.Instance != null && AudioManager.Instance.TowerDestroyedSFX != null)
                 AudioManager.Instance.PlaySFX(AudioManager.Instance.TowerDestroyedSFX);
-            TowerDefence.UI.WarningBannerUI.Show("TOWER DESTROYED!", playSound: false);
+            TowerDefence.UI.WarningBannerUI.Show(TowerDefence.Localization.GameLoc.T("TOWER DESTROYED!"), playSound: false);
 
             // Slotu serbest birak
             if (mySlot != null) mySlot.ClearSlot();

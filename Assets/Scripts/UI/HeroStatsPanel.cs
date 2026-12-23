@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using TowerDefence.Combat;
+using TowerDefence.Localization;
 using TowerDefence.Core;
 using TowerDefence.Data;
 
@@ -113,11 +114,11 @@ namespace TowerDefence.UI
         {
             if (currentData == null) return;
 
-            if (heroNameText != null) heroNameText.text = currentData.displayName;
+            if (heroNameText != null) heroNameText.text = GameLoc.T(currentData.displayName);
 
             if (heroSideText != null)
             {
-                heroSideText.text = currentData.side == Side.Light ? "LIGHT" : "DARK";
+                heroSideText.text = GameLoc.T(currentData.side == Side.Light ? "LIGHT" : "DARK");
                 heroSideText.color = currentData.side == Side.Light
                     ? new Color(1f, 0.9f, 0.5f)
                     : new Color(0.7f, 0.4f, 1f);
@@ -136,7 +137,7 @@ namespace TowerDefence.UI
                     atkSpd = ud.attackRate;
                     mSpd = ud.moveSpeed;
                     int t = (ud.spawnCost >= 900) ? 4 : (ud.spawnCost >= 400 ? 3 : (ud.spawnCost >= 180 ? 2 : 1));
-                    tier = $"Tier {t}";
+                    tier = GameLoc.F("Tier {0}", t);
                 }
 
                 if (currentHero != null)
@@ -146,7 +147,7 @@ namespace TowerDefence.UI
                     statsText.text =
                         $"<color=#FFD24D>{tier}</color>\n" +
                         $"{StatIcons.Health} {currentHero.GetHealth():F0}/{hp:F0}\n" +
-                        $"{StatIcons.Damage} {dmg:F0}   {StatIcons.Attack} {atkSpd:F2}/s\n" +
+                        $"{StatIcons.Damage} {dmg:F0}   {StatIcons.Attack} {GameLoc.Rate(atkSpd.ToString("F2"))}\n" +
                         $"{StatIcons.Range} {atkR:F1}   {StatIcons.Move} {mSpd:F1}";
                 }
                 else
@@ -154,14 +155,14 @@ namespace TowerDefence.UI
                     statsText.text =
                         $"<color=#FFD24D>{tier}</color>\n" +
                         $"{StatIcons.Health} {hp:F0}\n" +
-                        $"{StatIcons.Damage} {dmg:F0}   {StatIcons.Attack} {atkSpd:F2}/s\n" +
+                        $"{StatIcons.Damage} {dmg:F0}   {StatIcons.Attack} {GameLoc.Rate(atkSpd.ToString("F2"))}\n" +
                         $"{StatIcons.Range} {atkR:F1}   {StatIcons.Move} {mSpd:F1}";
                 }
                 StatIcons.Set(statsText, statsText.text);
             }
 
             if (abilityNameText != null)
-                abilityNameText.text = $"<color=#FFD24D>[{currentData.abilityType}]</color> {currentData.abilityName}";
+                abilityNameText.text = $"<color=#FFD24D>{GameLoc.T(currentData.abilityName)}</color>";
 
             if (abilityDescText != null)
             {
@@ -180,13 +181,13 @@ namespace TowerDefence.UI
                 {
                     float rem = currentHero.AbilityCooldownRemaining;
                     abilityCooldownText.text = rem <= 0f
-                        ? "<color=#4DFF85>READY</color>"
-                        : $"<color=#FF8080>{StatIcons.Time} {HeroData.FormatSeconds(rem)}s / {HeroData.FormatSeconds(currentHero.AbilityCooldownMax)}s</color>";
+                        ? "<color=#4DFF85>" + GameLoc.T("READY") + "</color>"
+                        : $"<color=#FF8080>{StatIcons.Time} {GameLoc.Seconds(HeroData.FormatSeconds(rem))} / {GameLoc.Seconds(HeroData.FormatSeconds(currentHero.AbilityCooldownMax))}</color>";
                     StatIcons.Set(abilityCooldownText, abilityCooldownText.text);
                 }
                 else
                 {
-                    abilityCooldownText.text = $"{StatIcons.Time} {HeroData.FormatSeconds(currentData.AbilityCooldownAtLevel(1))}s";
+                    abilityCooldownText.text = $"{StatIcons.Time} {GameLoc.Seconds(HeroData.FormatSeconds(currentData.AbilityCooldownAtLevel(1)))}";
                     StatIcons.Set(abilityCooldownText, abilityCooldownText.text);
                 }
             }

@@ -1,6 +1,7 @@
 using UnityEngine;
 using System;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -147,15 +148,15 @@ namespace TowerDefence.UI
 
         public string GetTimeToNextReward()
         {
-            if (IsMonthComplete()) return "Completed!";
-            if (GetPendingCount() > 0) return "Available Now!";
-            if (!TryGetTrustedNow(out DateTime now)) return "Syncing time...";
+            if (IsMonthComplete()) return GameLoc.T("Completed!");
+            if (GetPendingCount() > 0) return GameLoc.T("Available Now!");
+            if (!TryGetTrustedNow(out DateTime now)) return GameLoc.T("Syncing time...");
 
             TimeSpan remaining = now.Date.AddDays(1) - now;
-            if (remaining.Ticks <= 0) return "Available Now!";
+            if (remaining.Ticks <= 0) return GameLoc.T("Available Now!");
 
             int hours = (int)remaining.TotalHours;
-            return string.Format("{0:D2}h {1:D2}m {2:D2}s", hours, remaining.Minutes, remaining.Seconds);
+            return GameLoc.Clock(hours, remaining.Minutes, remaining.Seconds);
         }
 
         private static bool TryGetTrustedNow(out DateTime now)

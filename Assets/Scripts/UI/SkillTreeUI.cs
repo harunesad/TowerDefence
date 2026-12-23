@@ -1,6 +1,7 @@
 using UnityEngine;
 using TMPro;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 using TowerDefence.Data;
 using System.Collections.Generic;
 using UnityEngine.EventSystems;
@@ -208,16 +209,16 @@ namespace TowerDefence.UI
             }
             
             if (detailIcon != null) detailIcon.sprite = data.icon;
-            if (detailName != null) detailName.text = data.skillName;
+            if (detailName != null) detailName.text = GameLoc.T(data.skillName);
             if (detailDesc != null)
             {
-                string body = data.description ?? "";
+                string body = GameLoc.T(data.description ?? "");
                 SpellData spell = data.grantedSpell;
                 if (spell != null)
                 {
                     if (body.Length > 0) body += "\n";
                     body += StatIcons.SpellStrike(spell) + "\n";
-                    body += $"{StatIcons.Price(spell.side)} {spell.manaCost}  |  {StatIcons.Time} {spell.cooldown:0}s";
+                    body += $"{StatIcons.Price(spell.side)} {spell.manaCost}  |  {StatIcons.Time} {GameLoc.Seconds(spell.cooldown.ToString("0"))}";
                 }
                 detailDesc.color = new Color(0.22f, 0.13f, 0.06f, 1f);
                 StatIcons.Set(detailDesc, body);
@@ -238,20 +239,20 @@ namespace TowerDefence.UI
             if (MetaProgressionManager.Instance.IsSkillSelected(data.skillID))
             {
                 MetaProgressionManager.Instance.DeselectSkill(data);
-                ShowFeedback($"{data.skillName} unequipped.", Color.white);
+                ShowFeedback(GameLoc.F("{0} unequipped.", GameLoc.T(data.skillName)), Color.white);
             }
             else if (MetaProgressionManager.Instance.TrySelectSkill(data))
             {
                 if (AudioManager.Instance != null && unlockSFX != null)
                     AudioManager.Instance.PlaySFX(unlockSFX);
-                ShowFeedback($"{data.skillName} equipped.", Color.green);
+                ShowFeedback(GameLoc.F("{0} equipped.", GameLoc.T(data.skillName)), Color.green);
             }
             else
             {
                 if (AudioManager.Instance != null && errorSFX != null)
                     AudioManager.Instance.PlaySFX(errorSFX);
                 int maximum = MetaProgressionManager.Instance.GetMaxSkillsUnlocked();
-                ShowFeedback($"Passive skill slots are full ({maximum}).", Color.red);
+                ShowFeedback(GameLoc.F("Passive skill slots are full ({0}).", maximum), Color.red);
             }
             UpdateAllNodes();
         }
@@ -270,8 +271,8 @@ namespace TowerDefence.UI
                 bool equipped = !passive || MetaProgressionManager.Instance.IsSkillSelected(selectedSkill.skillID);
                 ShowFeedback(
                     equipped
-                        ? $"{selectedSkill.skillName} Unlocked!"
-                        : $"{selectedSkill.skillName} purchased. Unequip a skill to use it.",
+                        ? GameLoc.F("{0} Unlocked!", GameLoc.T(selectedSkill.skillName))
+                        : GameLoc.F("{0} purchased. Unequip a skill to use it.", GameLoc.T(selectedSkill.skillName)),
                     equipped ? Color.green : new Color(1f, 0.8f, 0.2f));
                 UpdateAllNodes();
                 TutorialDirector lesson = TutorialDirector.Instance;
@@ -290,8 +291,8 @@ namespace TowerDefence.UI
                 bool canAffordCrystals = MetaProgressionManager.Instance.GetTotalCrystals() >= selectedSkill.crystalCost;
                 
                 string msg = "";
-                if (!canAffordKarma) msg = "Not enough " + StatIcons.Karma;
-                else if (!canAffordCrystals) msg = "Not enough " + StatIcons.Crystal;
+                if (!canAffordKarma) msg = GameLoc.T("Not enough") + " " + StatIcons.Karma;
+                else if (!canAffordCrystals) msg = GameLoc.T("Not enough") + " " + StatIcons.Crystal;
                 else
                 {
                     System.Collections.Generic.List<string> missing = new System.Collections.Generic.List<string>();
@@ -301,15 +302,15 @@ namespace TowerDefence.UI
                         {
                             if (!MetaProgressionManager.Instance.IsSkillUnlocked(req.skillID))
                             {
-                                missing.Add(req.skillName);
+                                missing.Add(GameLoc.T(req.skillName));
                             }
                         }
                     }
                     
                     if (missing.Count > 0)
-                        msg = "Requires: " + string.Join(", ", missing);
+                        msg = GameLoc.T("Requires:") + " " + string.Join(", ", missing);
                     else
-                        msg = "Prerequisites not met!";
+                        msg = GameLoc.T("Prerequisites not met!");
                 }
                 
                 if (AudioManager.Instance != null && errorSFX != null)
@@ -328,7 +329,7 @@ namespace TowerDefence.UI
             var btnText = detailBuyButton.GetComponentInChildren<TextMeshProUGUI>();
             if (btnText != null)
             {
-                btnText.text = isUnlocked ? "PURCHASED" : "BUY SKILL";
+                btnText.text = GameLoc.T(isUnlocked ? "PURCHASED" : "BUY SKILL");
             }
         }
 
@@ -564,7 +565,7 @@ namespace TowerDefence.UI
                 int maximum = MetaProgressionManager.Instance.GetMaxSkillsUnlocked();
 
                 if (skillsUnlockedText != null)
-                    skillsUnlockedText.text = $"Selected: {current}";
+                    skillsUnlockedText.text = GameLoc.F("Selected: {0}", current);
 
                 if (skillsMaxText != null)
                 {
@@ -577,8 +578,8 @@ namespace TowerDefence.UI
                 if (passiveSkillLimitText != null)
                 {
                     passiveSkillLimitText.text = maximum > 0
-                        ? $"Selected: {current} / {maximum}"
-                        : $"Selected: {current}";
+                        ? GameLoc.F("Selected: {0} / {1}", current, maximum)
+                        : GameLoc.F("Selected: {0}", current);
                 }
             }
 

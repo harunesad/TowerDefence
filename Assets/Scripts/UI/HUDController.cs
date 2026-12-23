@@ -1,7 +1,9 @@
 using UnityEngine;
 using System.Collections.Generic;
+using System.Globalization;
 using TMPro;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 using TowerDefence.Combat;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
@@ -298,7 +300,7 @@ namespace TowerDefence.UI
         {
             if (livesText != null)
             {
-                livesText.text = $"Lives: {current}/{max}";
+                livesText.text = GameLoc.F("Lives: {0}/{1}", current, max);
             }
         }
 
@@ -306,7 +308,7 @@ namespace TowerDefence.UI
         {
             if (waveText != null)
             {
-                waveText.text = $"Wave: {currentWave}/{totalWaves}";
+                waveText.text = GameLoc.F("Wave: {0}/{1}", currentWave, totalWaves);
             }
         }
 
@@ -325,13 +327,13 @@ namespace TowerDefence.UI
 
         private void UpdateTimerUI(float time)
         {
-            timerText.text = $"Time: {Mathf.CeilToInt(time)}s";
+            timerText.text = GameLoc.F("Time: {0}s", Mathf.CeilToInt(time));
         }
 
         private void UpdatePhaseUI(GamePhase phase)
         {
             if (phaseText != null)
-                phaseText.text = phase == GamePhase.Preparation ? "PREPARATION" : "COMBAT";
+                phaseText.text = GameLoc.T(phase == GamePhase.Preparation ? "PREPARATION" : "COMBAT");
             
             if (skipPrepButton != null)
             {
@@ -391,7 +393,7 @@ namespace TowerDefence.UI
                 abilityButton.interactable = current <= 0f;
 
             if (abilityCooldownText != null)
-                abilityCooldownText.text = current <= 0.05f ? "READY" : $"CD: {current:0.0}s";
+                abilityCooldownText.text = current <= 0.05f ? GameLoc.T("READY") : GameLoc.F("CD: {0}s", current.ToString("0.0", CultureInfo.InvariantCulture));
         }
 
         private void OnSkipPrepClicked()
@@ -430,7 +432,7 @@ namespace TowerDefence.UI
                 var label = pauseButton.GetComponentInChildren<TextMeshProUGUI>();
                 if (label != null)
                 {
-                    label.text = isPaused ? "RESUME" : "PAUSE";
+                    label.text = GameLoc.T(isPaused ? "RESUME" : "PAUSE");
                 }
             }
         }

@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -46,7 +47,7 @@ namespace TowerDefence.UI
 
         public static string NotEnough(TowerDefence.Core.Side side)
         {
-            return "NOT ENOUGH " + Price(side);
+            return GameLoc.T("Not enough") + " " + Price(side);
         }
 
         static TMP_SpriteAsset asset;

@@ -1,4 +1,5 @@
 using UnityEngine;
+using TowerDefence.Localization;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using TowerDefence.Data;
@@ -106,7 +107,7 @@ namespace TowerDefence.UI
             {
                 if (MetaProgressionManager.Instance.GetEquippedSpellIDs().Count >= 3)
                 {
-                    WarningBannerUI.Show("MAX 3 SPELLS ALLOWED!");
+                    WarningBannerUI.Show(GameLoc.T("MAX 3 SPELLS ALLOWED!"));
                     return;
                 }
                 MetaProgressionManager.Instance.EquipSpell(spellData.spellID);

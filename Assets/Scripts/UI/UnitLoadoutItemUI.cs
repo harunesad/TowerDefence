@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using TMPro;
 using TowerDefence.Data;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -28,7 +29,7 @@ namespace TowerDefence.UI
                 iconImage.sprite = data.icon;
                 data.loadoutIcon.ApplyTo(iconImage);
             }
-            if (nameText != null) nameText.text = data.unitName;
+            if (nameText != null) nameText.text = GameLoc.T(data.unitName);
             if (button != null)
             {
                 button.onClick.RemoveAllListeners();

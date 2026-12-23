@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 using TowerDefence.Data;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -30,7 +31,7 @@ namespace TowerDefence.UI
                 iconImage.sprite = data.GetIcon();
                 data.rosterIcon.ApplyTo(iconImage);
             }
-            if (nameText != null) nameText.text = data.displayName;
+            if (nameText != null) nameText.text = GameLoc.T(data.displayName);
 
             if (cardButton != null)
             {
@@ -58,7 +59,7 @@ namespace TowerDefence.UI
             int level = MetaProgressionManager.Instance.GetHeroLevel(heroData.heroID);
 
             if (levelText != null)
-                levelText.text = unlocked ? $"Lv.{level}" : "Locked";
+                levelText.text = unlocked ? GameLoc.F("Lv.{0}", level) : GameLoc.T("Locked");
 
             if (lockedOverlay != null)
                 lockedOverlay.gameObject.SetActive(!unlocked);

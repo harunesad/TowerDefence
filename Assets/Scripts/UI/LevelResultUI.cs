@@ -4,6 +4,7 @@ using TMPro;
 using UnityEngine.SceneManagement;
 using TowerDefence.Core;
 using TowerDefence.Combat;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -39,7 +40,7 @@ namespace TowerDefence.UI
                 restartButton = restartGO.GetComponent<Button>();
                 
                 var btnText = restartGO.GetComponentInChildren<TMPro.TextMeshProUGUI>();
-                if (btnText != null) btnText.text = "RESTART";
+                if (btnText != null) btnText.text = GameLoc.T("RESTART");
 
                 // Push next to/below menu button (Simple offset)
                 restartGO.transform.localPosition += new Vector3(0, -120, 0); 
@@ -60,7 +61,7 @@ namespace TowerDefence.UI
         {
             gameObject.SetActive(true);
             hasDoubled = false;
-            titleText.text = isVictory ? "VICTORY!" : "DEFEAT...";
+            titleText.text = GameLoc.T(isVictory ? "VICTORY!" : "DEFEAT...");
             titleText.color = isVictory ? Color.green : Color.red;
 
             int globalDifficulty = CampaignManager.Instance != null ? CampaignManager.Instance.CurrentDifficultyLevel : 1;
@@ -138,7 +139,7 @@ namespace TowerDefence.UI
             {
                 menuButton.gameObject.SetActive(true);
                 var txt = menuButton.GetComponentInChildren<TextMeshProUGUI>();
-                if (txt != null) txt.text = "MAIN MENU"; // Restore default text
+                if (txt != null) txt.text = GameLoc.T("MAIN MENU");
                 menuButton.onClick.RemoveAllListeners();
                 menuButton.onClick.AddListener(OnMenuClicked); // Rebind default method
             }
@@ -202,7 +203,7 @@ namespace TowerDefence.UI
             this.tutorialSweep = tutorialSweep;
             gameObject.SetActive(true);
             hasDoubled = false;
-            titleText.text = "LEVEL CLEARED!";
+            titleText.text = GameLoc.T("LEVEL CLEARED!");
             titleText.color = Color.green;
 
             int globalDifficulty = CampaignManager.Instance != null ? CampaignManager.Instance.CurrentDifficultyLevel : 1;
@@ -251,7 +252,7 @@ namespace TowerDefence.UI
                 {
                     menuButton.gameObject.SetActive(true);
                     var txt = menuButton.GetComponentInChildren<TextMeshProUGUI>();
-                    if (txt != null) txt.text = "CLOSE";
+                    if (txt != null) txt.text = GameLoc.T("CLOSE");
                     menuButton.onClick.RemoveAllListeners();
                     menuButton.onClick.AddListener(CloseResult);
                 }
@@ -286,7 +287,7 @@ namespace TowerDefence.UI
             if (pendingKarma <= 0 && pendingCrystals <= 0)
             {
                 if (row != null) row.gameObject.SetActive(false);
-                rewardText.text = "No Rewards";
+                rewardText.text = GameLoc.T("No Rewards");
                 return;
             }
 

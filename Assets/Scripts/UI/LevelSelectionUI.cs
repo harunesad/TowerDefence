@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TowerDefence.Data;
+using TowerDefence.Localization;
 using TowerDefence.Core;
 using System.Collections.Generic;
 
@@ -239,7 +240,7 @@ namespace TowerDefence.UI
             // Harita adini guncelle
             if (mapNameText != null)
             {
-                mapNameText.text = map != null ? map.mapName : "MAP";
+                mapNameText.text = map != null ? GameLoc.T(map.mapName) : GameLoc.T("MAP");
             }
         }
 
@@ -396,6 +397,19 @@ namespace TowerDefence.UI
                     {
                         sweepBtn.gameObject.SetActive(false);
                     }
+                }
+            }
+
+            Transform levelName = buttonGO.transform.Find("LevelName");
+            if (levelName != null)
+            {
+                TMPro.TextMeshProUGUI label = levelName.GetComponent<TMPro.TextMeshProUGUI>();
+                if (label != null && level != null && !string.IsNullOrEmpty(level.levelName))
+                {
+                    string raw = level.levelName;
+                    int colon = raw.IndexOf(':');
+                    string head = (colon >= 0 ? raw.Substring(0, colon) : raw).Trim();
+                    label.text = GameLoc.T(head);
                 }
             }
 

@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using TMPro;
 using TowerDefence.Data;
 using TowerDefence.Core;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -75,7 +76,7 @@ namespace TowerDefence.UI
             CreateImage("InnerBg", Vector2.zero, Vector2.zero, Vector2.one, new Vector2(-4, -4), new Color(0.08f, 0.08f, 0.13f, 1f), false);
 
             y = -15;
-            CreateText("NameText", data.displayName, new Vector2(0, y), new Vector2(280, 22),
+            CreateText("NameText", GameLoc.T(data.displayName), new Vector2(0, y), new Vector2(280, 22),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 18, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.85f, 0.4f));
             y -= 26;
 
@@ -90,14 +91,14 @@ namespace TowerDefence.UI
             y -= 20;
             CreateStatRow("RangeRow", StatIcons.Range, rng.ToString("0.0"), new Vector2(0, y), false);
             y -= 20;
-            CreateStatRow("AtkRateRow", StatIcons.Attack, rate.ToString("0.00") + "/s", new Vector2(0, y), false);
+            CreateStatRow("AtkRateRow", StatIcons.Attack, GameLoc.Rate(rate.ToString("0.00")), new Vector2(0, y), false);
 
             y -= 14;
             CreateImage("Sep2", new Vector2(0, y), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(panelW - 40, 1), new Color(0.3f, 0.3f, 0.4f, 0.6f), false);
 
             y -= 14;
-            CreateText("AbilityNameText", data.abilityName,
+            CreateText("AbilityNameText", GameLoc.T(data.abilityName),
                 new Vector2(0, y), new Vector2(290, 18),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 14, FontStyles.Bold, TextAlignmentOptions.Center, new Color(0.6f, 0.8f, 1f));
@@ -105,7 +106,7 @@ namespace TowerDefence.UI
             y -= 22;
             int heroLevel = MetaProgressionManager.Instance.GetHeroLevel(data.heroID);
             if (heroLevel < 1) heroLevel = 1;
-            CreateText("AbilityDescText", $"{data.AbilityDescriptionAtLevel(heroLevel)}  {StatIcons.Time} {HeroData.FormatSeconds(data.AbilityCooldownAtLevel(heroLevel))}s",
+            CreateText("AbilityDescText", $"{data.AbilityDescriptionAtLevel(heroLevel)}  {StatIcons.Time} {GameLoc.Seconds(HeroData.FormatSeconds(data.AbilityCooldownAtLevel(heroLevel)))}",
                 new Vector2(0, y), new Vector2(290, 48),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 14, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.7f, 0.7f, 0.8f));

@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using TMPro;
 using TowerDefence.Combat;
 using TowerDefence.Data;
+using TowerDefence.Localization;
 
 namespace TowerDefence.UI
 {
@@ -69,7 +70,7 @@ namespace TowerDefence.UI
             CreateImage("InnerBg", Vector2.zero, Vector2.zero, Vector2.one, new Vector2(-4, -4), new Color(0.08f, 0.08f, 0.13f, 1f), false);
 
             float y = -15; // Starting Y coordinate from top since there is no icon
-            CreateText("NameText", data.unitName, new Vector2(0, y), new Vector2(260, 22),
+            CreateText("NameText", GameLoc.T(data.unitName), new Vector2(0, y), new Vector2(260, 22),
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 18, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.85f, 0.4f));
             y -= 26;
 
@@ -78,7 +79,7 @@ namespace TowerDefence.UI
             float strike = Unit.ResolveAttackDamage(data, 1f / 3f);
             CreateStatRow("AttackRow", StatIcons.Damage, strike.ToString("0.#"), new Vector2(0, y), false);
             y -= 22;
-            CreateStatRow("AtkSpeedRow", StatIcons.Attack, data.attackRate.ToString("0.00") + "/s", new Vector2(0, y), false);
+            CreateStatRow("AtkSpeedRow", StatIcons.Attack, GameLoc.Rate(data.attackRate.ToString("0.00")), new Vector2(0, y), false);
             if (showCost)
             {
                 y -= 22;

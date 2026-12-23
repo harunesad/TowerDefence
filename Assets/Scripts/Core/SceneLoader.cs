@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 using System.Collections;
 using TMPro;
 using TowerDefence.Data;
+using TowerDefence.Localization;
 
 namespace TowerDefence.Core
 {
@@ -112,9 +113,9 @@ namespace TowerDefence.Core
             if (tipsText != null)
             {
                 if (tipsData != null)
-                    tipsText.text = tipsData.GetRandomTip();
+                    tipsText.text = GameLoc.T(tipsData.GetRandomTip());
                 else
-                    tipsText.text = fallbackTips[Random.Range(0, fallbackTips.Length)];
+                    tipsText.text = GameLoc.T(fallbackTips[Random.Range(0, fallbackTips.Length)]);
             }
 
             // Progress sifirla
