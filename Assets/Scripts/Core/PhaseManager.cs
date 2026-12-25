@@ -33,6 +33,7 @@ namespace TowerDefence.Core
         private bool matchLive;
 
         public int GetCurrentWaveIndex() => currentWaveIndex;
+        public bool IsMatchLive => matchLive;
 
         private void Awake()
         {

@@ -139,6 +139,20 @@ namespace TowerDefence.UI
             return rect;
         }
 
+        public RectTransform FindFirstOpenLevelTarget()
+        {
+            if (CampaignManager.Instance == null) return null;
+            foreach (var pair in levelTargets)
+            {
+                LevelData level = FindLevelData(pair.Key);
+                if (level == null || pair.Value == null) continue;
+                if (!CampaignManager.Instance.IsLevelUnlocked(level)) continue;
+                if (TutorialDirector.Instance != null && !TutorialDirector.Instance.LevelAllowed(level.levelID)) continue;
+                return pair.Value;
+            }
+            return null;
+        }
+
         public RectTransform RightArrowTarget => rightArrowButton != null ? rightArrowButton.transform as RectTransform : null;
         public RectTransform HardTarget => btnDiffHard != null ? btnDiffHard.transform as RectTransform : null;
         public RectTransform ExpertTarget => btnDiffExpert != null ? btnDiffExpert.transform as RectTransform : null;
@@ -425,6 +439,8 @@ namespace TowerDefence.UI
         {
             if (CampaignManager.Instance == null || !CampaignManager.Instance.IsLevelUnlocked(level)) return;
             if (TutorialDirector.Instance != null && !TutorialDirector.Instance.LevelAllowed(level.levelID)) return;
+            if (TutorialDirector.Instance != null && TutorialDirector.Instance.Current() == "level_map")
+                TutorialDirector.Instance.Complete("level_map");
 
             CampaignManager.Instance.SelectLevel(level);
 

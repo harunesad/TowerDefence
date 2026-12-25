@@ -47,6 +47,7 @@ namespace TowerDefence.UI
 
         private void OnEnable()
         {
+            if (WarningBannerUI.Instance != null) WarningBannerUI.Instance.HideBanner();
             RefreshUI();
         }
 
@@ -75,12 +76,7 @@ namespace TowerDefence.UI
 
         private void ClosePanel()
         {
-            if (TutorialDirector.Instance != null && TutorialDirector.Instance.Current() == "daily_tell")
-            {
-                if (!TutorialDirector.Instance.WaitsDailyClose()) return;
-                TutorialDirector.Instance.OnDailyClosed();
-                return;
-            }
+            if (WarningBannerUI.Instance != null) WarningBannerUI.Instance.HideBanner();
             gameObject.SetActive(false);
             if (backdrop != null) backdrop.SetActive(false);
         }

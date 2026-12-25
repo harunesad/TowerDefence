@@ -690,16 +690,6 @@ namespace TowerDefence.Core
         public void CompleteTutorialStep(string stepId)
         {
             if (string.IsNullOrEmpty(stepId) || IsTutorialStepDone(stepId)) return;
-            if (stepId == "tutorial_rest")
-            {
-                PersistTutorialFinish();
-                return;
-            }
-            if (IsOpenTutorialStep(stepId))
-            {
-                sessionTutorialSteps.Add(stepId);
-                return;
-            }
             if (saveData.completedTutorialSteps == null)
                 saveData.completedTutorialSteps = new List<string>();
             saveData.completedTutorialSteps.Add(stepId);
@@ -736,26 +726,10 @@ namespace TowerDefence.Core
 
         void TrimOpenTutorial()
         {
-            if (saveData.completedTutorialSteps == null) return;
-            if (saveData.completedTutorialSteps.Contains("tutorial_rest")) return;
-            if (saveData.completedTutorialSteps.RemoveAll(IsOpenTutorialStep) > 0)
-                SaveGame();
         }
 
         public void CommitTutorialCheckpoint()
         {
-            if (saveData.completedTutorialSteps == null)
-                saveData.completedTutorialSteps = new List<string>();
-            bool changed = false;
-            for (int i = 0; i < TutorialDirector.Required.Length; i++)
-            {
-                string stepId = TutorialDirector.Required[i];
-                if (stepId == "daily_go") break;
-                if (saveData.completedTutorialSteps.Contains(stepId)) continue;
-                saveData.completedTutorialSteps.Add(stepId);
-                changed = true;
-            }
-            if (changed) SaveGame();
         }
 
         public void ResetTutorialProgress()
@@ -1292,6 +1266,10 @@ namespace TowerDefence.Core
             sessionTutorialSteps.Clear();
             ApplyTutorialResetFlag();
             MigrateTutorialProgress();
+            MigrateSectionTutorial();
+            ReopenFalseMenuLessons();
+            ReopenUnfinishedFirstClear();
+            RestartUnfinishedBattleLessons();
             DiscardUncheckpointedTutorial();
             TrimOpenTutorial();
             EnsureStarterHeroUnlocked();
@@ -1344,13 +1322,109 @@ namespace TowerDefence.Core
             SaveGame();
         }
 
+        public bool RestartUnfinishedBattleLessons()
+        {
+            if (saveData.completedTutorialSteps == null) return false;
+            if (IsTutorialStepDone("victory_match") || IsTutorialStepDone("tutorial_rest")) return false;
+            if (saveData.levelProgressList != null
+                && saveData.levelProgressList.Exists(p => p != null && p.isCompleted))
+                return false;
+
+            bool changed = false;
+            for (int i = 0; i < TutorialDirector.MatchBeforeVictory.Length; i++)
+            {
+                if (!saveData.completedTutorialSteps.Remove(TutorialDirector.MatchBeforeVictory[i])) continue;
+                changed = true;
+            }
+            if (changed) SaveGame();
+            return changed;
+        }
+
+        void ReopenFalseMenuLessons()
+        {
+            if (saveData.completedTutorialSteps == null) return;
+            if (!saveData.completedTutorialSteps.Contains("map_next")) return;
+            if (IsLevelCompleted("Level10", 1)) return;
+
+            bool changed = false;
+            changed |= saveData.completedTutorialSteps.Remove("map_next");
+            if (!HasClearedLevel("Level50"))
+                changed |= saveData.completedTutorialSteps.Remove("war_end");
+            if (!IsLevelCompleted("Level50", 1))
+                changed |= saveData.completedTutorialSteps.Remove("normal_end");
+            if (!IsLevelCompleted("Level50", 2))
+                changed |= saveData.completedTutorialSteps.Remove("hard_end");
+
+            string[] menuLessons =
+            {
+                "skill_info", "skill_buy", "skill_info_top", "skill_buy_top",
+                "heroes_tell", "compendium_tell", "daily_tell", "fortune_tell", "shop_tell"
+            };
+            for (int i = 0; i < menuLessons.Length; i++)
+                changed |= saveData.completedTutorialSteps.Remove(menuLessons[i]);
+
+            if (changed) SaveGame();
+        }
+
+        void ReopenUnfinishedFirstClear()
+        {
+            if (saveData.completedTutorialSteps == null) return;
+            if (HasClearedLevel("Level1")) return;
+            bool markedDone = saveData.completedTutorialSteps.Contains("victory_match")
+                || saveData.completedTutorialSteps.Contains("tutorial_rest");
+            if (!markedDone) return;
+
+            saveData.completedTutorialSteps.Remove("victory_match");
+            saveData.completedTutorialSteps.Remove("tutorial_rest");
+            SaveGame();
+        }
+
+        private void MigrateSectionTutorial()
+        {
+            if (saveData.completedTutorialSteps == null) return;
+            bool finished = saveData.completedTutorialSteps.Contains("tutorial_rest")
+                || saveData.completedTutorialSteps.Contains("victory_2");
+            bool changed = false;
+            if (finished)
+            {
+                string[] done =
+                {
+                    "level_map", "side_pick", "hero_info", "unit_info", "spell_info", "start_dark",
+                    "currency_gold", "the_road", "lives", "wave_time", "place_tower", "tower_menu",
+                    "incoming", "speed_info", "unit_drop", "skip_wave", "hero_move", "hero_skill",
+                    "wave_info", "hero_unit_info", "boss_intro", "boss_spell", "victory_match",
+                    "tutorial_rest", "match_lesson"
+                };
+                for (int i = 0; i < done.Length; i++)
+                {
+                    if (saveData.completedTutorialSteps.Contains(done[i])) continue;
+                    saveData.completedTutorialSteps.Add(done[i]);
+                    changed = true;
+                }
+            }
+            else
+            {
+                if (saveData.completedTutorialSteps.Contains("force_light") && !saveData.completedTutorialSteps.Contains("level_map"))
+                {
+                    saveData.completedTutorialSteps.Add("level_map");
+                    changed = true;
+                }
+                if (saveData.completedTutorialSteps.Contains("force_light") && !saveData.completedTutorialSteps.Contains("side_pick"))
+                {
+                    saveData.completedTutorialSteps.Add("side_pick");
+                    changed = true;
+                }
+                if (saveData.completedTutorialSteps.Contains("victory_1") && !saveData.completedTutorialSteps.Contains("victory_match"))
+                {
+                    saveData.completedTutorialSteps.Add("match_lesson");
+                    changed = true;
+                }
+            }
+            if (changed) SaveGame();
+        }
+
         private void DiscardUncheckpointedTutorial()
         {
-            if (saveData.completedTutorialSteps == null || saveData.completedTutorialSteps.Count == 0) return;
-            if (saveData.completedTutorialSteps.Contains("tutorial_rest")) return;
-            if (HasClearedLevel("Level1")) return;
-            saveData.completedTutorialSteps.Clear();
-            SaveGame();
         }
 
         private bool HasExistingCampaignProgress()

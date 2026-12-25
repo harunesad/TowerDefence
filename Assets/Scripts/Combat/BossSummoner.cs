@@ -112,9 +112,13 @@ namespace TowerDefence.Combat
             if (host == null || boss.CurrentPath == null)
                 return;
 
+            Vector3 back = BackDirection();
+            float rear = RearDistance(back);
+            const float spacing = 1.05f;
             for (int i = 0; i < batch; i++)
             {
-                Vector3 pos = BehindBoss(i, batch);
+                Vector3 pos = boss.transform.position + back * (rear + spacing * (i + 1));
+                pos.y = boss.transform.position.y;
                 Unit spawned = host.ManualSpawnAtPosition(
                     summonData,
                     pos,
@@ -126,19 +130,44 @@ namespace TowerDefence.Combat
             }
         }
 
-        Vector3 BehindBoss(int index, int batch)
+        Vector3 BackDirection()
         {
-            Vector3 pos = boss.transform.position;
             var points = boss.CurrentPath.GetPathPoints();
             int behind = boss.WalksPathBackward
                 ? boss.GetCurrentWaypointIndex() + 1
                 : boss.GetCurrentWaypointIndex() - 1;
+            Vector3 back = Vector3.zero;
             if (points != null && behind >= 0 && behind < points.Count)
-                pos = Vector3.Lerp(boss.transform.position, points[behind], 0.7f);
+                back = points[behind] - boss.transform.position;
+            if (back.sqrMagnitude < 0.0001f && points != null)
+            {
+                int current = boss.GetCurrentWaypointIndex();
+                if (current >= 0 && current < points.Count)
+                    back = boss.transform.position - points[current];
+            }
+            back.y = 0f;
+            if (back.sqrMagnitude < 0.0001f)
+                back = -boss.transform.forward;
+            back.y = 0f;
+            if (back.sqrMagnitude < 0.0001f)
+                back = Vector3.back;
+            return back.normalized;
+        }
 
-            float spread = (index - (batch - 1) * 0.5f) * 0.7f;
-            pos += boss.transform.right * spread;
-            return pos;
+        float RearDistance(Vector3 back)
+        {
+            float rear = 0f;
+            Vector3 origin = boss.transform.position;
+            for (int i = 0; i < summoned.Count; i++)
+            {
+                Unit unit = summoned[i];
+                if (unit == null || unit.IsDead) continue;
+                Vector3 delta = unit.transform.position - origin;
+                delta.y = 0f;
+                float along = Vector3.Dot(delta, back);
+                if (along > rear) rear = along;
+            }
+            return rear;
         }
 
         void Prune()

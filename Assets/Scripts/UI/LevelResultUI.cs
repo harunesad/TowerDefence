@@ -81,9 +81,8 @@ namespace TowerDefence.UI
                 else if (lifePercent >= 0.5f) stars = 2;
                 else stars = 1;
 
-                if (currentLvl != null && currentLvl.levelID == "Level1"
-                    && TutorialDirector.Instance != null
-                    && TutorialDirector.Instance.Current() != null
+                if (TutorialDirector.Instance != null
+                    && (MetaProgressionManager.Instance == null || !MetaProgressionManager.Instance.IsTutorialStepDone("victory_match"))
                     && (MetaProgressionManager.Instance == null || !MetaProgressionManager.Instance.IsTutorialStepDone("tutorial_rest")))
                     stars = 3;
 

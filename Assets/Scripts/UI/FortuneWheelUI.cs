@@ -278,13 +278,6 @@ namespace TowerDefence.UI
         private void ClosePanel()
         {
             if (isSpinning) return;
-            TutorialDirector tutorial = TutorialDirector.Instance;
-            if (tutorial != null && tutorial.Current() == "fortune_tell")
-            {
-                if (!tutorial.WaitsFortuneClose()) return;
-                tutorial.OnFortuneClosed();
-                return;
-            }
             gameObject.SetActive(false);
             if (backdrop != null) backdrop.SetActive(false);
         }

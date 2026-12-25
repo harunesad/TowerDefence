@@ -46,6 +46,8 @@ namespace TowerDefence.UI
 
         private void OnEnable()
         {
+            if (loadoutGroup != null) loadoutGroup.SetActive(false);
+            if (sideSelectionGroup != null) sideSelectionGroup.SetActive(true);
             UpdateLevelInfo();
         }
 
@@ -126,13 +128,13 @@ namespace TowerDefence.UI
                     TutorialDirector.Instance.OnSideChosen(side);
                 if (TutorialDirector.Instance != null && TutorialDirector.Instance.ConsumePreparedArmy())
                     PrepareTutorialArmy(side);
-                if (side == Side.Dark && TutorialDirector.Instance != null && TutorialDirector.Instance.IsDarkLoadoutLesson())
-                    PrepareDarkLesson();
             }
             if (sideSelectionGroup != null) sideSelectionGroup.SetActive(false);
             if (loadoutGroup != null)
             {
                 loadoutGroup.SetActive(true);
+                if (TutorialDirector.Instance != null && TutorialDirector.Instance.IsDarkLoadoutLesson())
+                    PrepareDarkLesson(side);
                 PopulateLoadout(side);
             }
             else
@@ -419,21 +421,21 @@ namespace TowerDefence.UI
             scroll.horizontalNormalizedPosition = Mathf.Clamp01(target / hidden);
         }
 
-        void PrepareDarkLesson()
+        void PrepareDarkLesson(Side side)
         {
             MetaProgressionManager meta = MetaProgressionManager.Instance;
             TutorialDirector director = TutorialDirector.Instance;
             if (meta == null || director == null) return;
             ClearLessonPicks(meta);
 
-            string boughtId = director.TaughtDarkHeroId();
-            if (boughtId != "Hero_Dark_Bone")
+            string boughtId = side == Side.Dark ? director.TaughtDarkHeroId() : null;
+            if (side == Side.Dark && boughtId != "Hero_Dark_Bone")
                 meta.RevokeUnlockedHero("Hero_Dark_Bone");
 
             HeroData hero = null;
             foreach (HeroData candidate in meta.GetAllHeroes())
             {
-                if (candidate == null || candidate.side != Side.Dark) continue;
+                if (candidate == null || candidate.side != side) continue;
                 if (!meta.IsHeroUnlocked(candidate.heroID)) continue;
                 if (candidate.heroID == boughtId)
                 {
@@ -443,7 +445,7 @@ namespace TowerDefence.UI
                 if (hero == null) hero = candidate;
             }
 
-            if (!meta.IsSkillUnlocked("Skill_Unlock_Bloodlust"))
+            if (side == Side.Dark && !meta.IsSkillUnlocked("Skill_Unlock_Bloodlust"))
                 meta.RevokeUnlockedSpell("Spell_Dark_Bloodlust");
 
             SpellData spell = null;
@@ -454,12 +456,12 @@ namespace TowerDefence.UI
                 {
                     SpellData candidate = allPossibleSpells[i];
                     if (candidate == null || !meta.IsSpellUnlocked(candidate.spellID)) continue;
-                    if (candidate.spellID == "Spell_Dark_Freeze")
+                    if (side == Side.Dark && candidate.spellID == "Spell_Dark_Freeze")
                     {
                         spell = candidate;
                         break;
                     }
-                    if (fallback == null && candidate.side == Side.Dark)
+                    if (fallback == null && (candidate.side == side || candidate.side == Side.Neutral))
                         fallback = candidate;
                 }
             }
@@ -473,8 +475,8 @@ namespace TowerDefence.UI
                 for (int i = 0; i < allPossibleUnits.Count; i++)
                 {
                     UnitData unit = allPossibleUnits[i];
-                    if (unit == null || unit.side != Side.Dark || string.IsNullOrEmpty(unit.unitName)) continue;
-                    if (!UnitAllowed(unit, AllowedUnits(Side.Dark))) continue;
+                    if (unit == null || unit.side != side || string.IsNullOrEmpty(unit.unitName)) continue;
+                    if (!UnitAllowed(unit, AllowedUnits(side))) continue;
                     if (!seen.Add(unit.unitName)) continue;
                     if (BossNames.Contains(unit.unitName))
                     {

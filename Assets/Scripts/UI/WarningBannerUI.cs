@@ -29,9 +29,25 @@ namespace TowerDefence.UI
             BuildUI();
         }
 
+        private void OnDisable()
+        {
+            HideBanner();
+        }
+
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+        }
+
+        public void HideBanner()
+        {
+            if (activeRoutine != null)
+            {
+                StopCoroutine(activeRoutine);
+                activeRoutine = null;
+            }
+            if (canvasGroup != null) canvasGroup.alpha = 0f;
+            if (warningText != null) warningText.text = "";
         }
 
         public void SetClips(AudioClip warning, AudioClip reward)

@@ -21,13 +21,12 @@ namespace TowerDefence.Core
 
         public static readonly string[] Required =
         {
-            "war_intro", "force_light", "to_battle_1",
-            "currency_gold", "the_road", "lives", "wave_time", "place_tower", "tower_menu", "incoming", "speed_info", "unit_drop", "skip_wave", "hero_move", "hero_skill", "victory_1",
-            "daily_go", "daily_tell", "fortune_go", "fortune_tell",
-            "compendium_go", "compendium_tell", "heroes_go", "heroes_tell",
-            "skill_go", "skill_info", "skill_buy", "skill_info_top", "skill_buy_top", "skill_back", "sweep_1", "force_dark", "to_battle_2",
+            "level_map", "side_pick",
             "hero_info", "unit_info", "spell_info", "start_dark",
-            "wave_info", "hero_unit_info", "skip_dark", "boss_spell", "boss_intro", "victory_2",
+            "currency_gold", "the_road", "lives", "wave_time", "place_tower", "tower_menu", "incoming", "speed_info", "unit_drop", "skip_wave", "hero_move", "hero_skill",
+            "wave_info", "hero_unit_info", "boss_intro", "boss_spell", "victory_match",
+            "skill_info", "skill_buy", "skill_info_top", "skill_buy_top",
+            "heroes_tell", "compendium_tell", "daily_tell", "fortune_tell", "shop_tell",
             "tutorial_rest",
             "map_next",
             "war_end",
@@ -45,17 +44,24 @@ namespace TowerDefence.Core
             "hero_info", "unit_info", "spell_info", "start_dark",
             "wave_info", "hero_unit_info", "skip_dark", "boss_spell", "boss_intro", "victory_2",
             "tutorial_rest",
-            "map_next", "war_end", "normal_end", "hard_end", "expert_finish", "barracks", "spell_cast"
+            "map_next", "war_end", "normal_end", "hard_end", "expert_finish", "barracks", "spell_cast",
+            "level_map", "side_pick", "victory_match", "shop_tell", "match_lesson"
         };
 
-        static readonly string[] Level1BeforeVictory =
+        public static readonly string[] MatchBeforeVictory =
         {
-            "currency_gold", "the_road", "lives", "wave_time", "place_tower", "tower_menu", "incoming", "speed_info", "unit_drop", "skip_wave", "hero_move", "hero_skill"
+            "currency_gold", "the_road", "lives", "wave_time", "place_tower", "tower_menu", "incoming", "speed_info", "unit_drop", "skip_wave", "hero_move", "hero_skill",
+            "wave_info", "hero_unit_info", "boss_intro", "boss_spell"
         };
 
-        static readonly string[] Level2BeforeVictory =
+        static readonly string[] SkillSteps =
         {
-            "wave_info", "hero_unit_info", "skip_dark", "boss_spell", "boss_intro"
+            "skill_info", "skill_buy", "skill_info_top", "skill_buy_top"
+        };
+
+        static readonly string[] LoadoutSteps =
+        {
+            "hero_info", "unit_info", "spell_info", "start_dark"
         };
 
         bool routedThisLoad;
@@ -131,6 +137,12 @@ namespace TowerDefence.Core
         void Update()
         {
             if (MetaProgressionManager.Instance == null) return;
+            if (SceneLoader.Instance != null && SceneLoader.Instance.IsLoading)
+            {
+                Hide();
+                ApplyPause(false);
+                return;
+            }
             FlushShortcuts();
             if (forceRestart)
             {
@@ -288,40 +300,34 @@ namespace TowerDefence.Core
 
         public bool WaitsDailyClose()
         {
-            return Current() == "daily_tell" && dailyClosePending;
+            return false;
         }
 
         public void OnDailyClaimed()
         {
             if (Current() != "daily_tell") return;
             dailyClosePending = true;
+            Complete("daily_tell");
         }
 
         public void OnDailyClosed()
         {
-            if (!WaitsDailyClose()) return;
-            dailyClosePending = false;
-            ReturnToMenuRoot();
-            Complete("daily_tell");
         }
 
         public bool WaitsFortuneClose()
         {
-            return Current() == "fortune_tell" && fortuneClosePending;
+            return false;
         }
 
         public void OnFortuneReward()
         {
             if (Current() != "fortune_tell") return;
             fortuneClosePending = true;
+            Complete("fortune_tell");
         }
 
         public void OnFortuneClosed()
         {
-            if (!WaitsFortuneClose()) return;
-            fortuneClosePending = false;
-            ReturnToMenuRoot();
-            Complete("fortune_tell");
         }
 
         public bool WaveUnitReady => Current() == "wave_info" && waveInfoPage > 0;
@@ -340,9 +346,9 @@ namespace TowerDefence.Core
 
         public bool ReplaceWithOneBoss(int waveIndex)
         {
-            if (!Teaching()) return false;
+            if (!Teaching() || !InMatch()) return false;
             LevelData level = CampaignManager.Instance != null ? CampaignManager.Instance.GetCurrentLevel() : null;
-            if (level == null || level.levelID != "Level2") return false;
+            if (level == null) return false;
             int planned = CampaignManager.Instance.GetPlannedWaveCount(level);
             return planned > 0 && waveIndex == planned - 1;
         }
@@ -404,7 +410,10 @@ namespace TowerDefence.Core
         public void OnBossSpellCast()
         {
             if (Current() == "boss_spell" && bossSpellPage > 0)
+            {
                 Complete("boss_spell");
+                ClearSpellLoan();
+            }
         }
 
         SpellButtonUI LessonSpellButton()
@@ -416,7 +425,7 @@ namespace TowerDefence.Core
                 SpellButtonUI button = buttons[i];
                 if (button == null || !button.gameObject.activeInHierarchy) continue;
                 if (fallback == null) fallback = button;
-                string wanted = !string.IsNullOrEmpty(TaughtSpellId) ? TaughtSpellId : "Spell_Dark_Freeze";
+                string wanted = LessonSpellId();
                 if (button.SpellId == wanted) return button;
             }
             return fallback;
@@ -458,21 +467,33 @@ namespace TowerDefence.Core
             return null;
         }
 
+        public string LoanSpellId { get; private set; }
+
+        public string LessonSpellId()
+        {
+            Side side = SideController.Instance != null ? SideController.Instance.GetPlayerSide() : Side.Dark;
+            if (!string.IsNullOrEmpty(TaughtSpellId))
+            {
+                bool darkSpell = TaughtSpellId.StartsWith("Spell_Dark_");
+                bool lightSpell = TaughtSpellId.StartsWith("Spell_Light_") || TaughtSpellId.StartsWith("Spell_Neutral_");
+                if (side == Side.Dark && darkSpell) return TaughtSpellId;
+                if (side == Side.Light && lightSpell) return TaughtSpellId;
+            }
+            return side == Side.Light ? "Spell_Light_Thunder_1" : "Spell_Dark_Freeze";
+        }
+
         void PrepareBossSpell()
         {
             if (!spellLessonReady && MetaProgressionManager.Instance != null)
             {
                 spellLessonReady = true;
+                string spellId = LessonSpellId();
                 System.Collections.Generic.List<string> equipped = MetaProgressionManager.Instance.GetEquippedSpellIDs();
-                if (equipped == null || equipped.Count == 0)
+                if (equipped == null || !equipped.Contains(spellId))
                 {
-                    string spellId = !string.IsNullOrEmpty(TaughtSpellId) ? TaughtSpellId : "Spell_Dark_Freeze";
-                    if (MetaProgressionManager.Instance.IsSpellUnlocked(spellId))
-                    {
-                        MetaProgressionManager.Instance.EquipSpell(spellId);
-                        SpellSelectionUI bar = FindAnyObjectByType<SpellSelectionUI>();
-                        if (bar != null) bar.PopulateSpells();
-                    }
+                    LoanSpellId = spellId;
+                    SpellSelectionUI bar = FindAnyObjectByType<SpellSelectionUI>();
+                    if (bar != null) bar.PopulateSpells();
                 }
             }
             if (spellTopped || CurrencyManager.Instance == null) return;
@@ -523,8 +544,6 @@ namespace TowerDefence.Core
         {
             switch (Current())
             {
-                case "force_dark":
-                case "to_battle_2":
                 case "hero_info":
                 case "unit_info":
                 case "spell_info":
@@ -559,15 +578,14 @@ namespace TowerDefence.Core
         public bool SkillChoiceLocked(string skillId)
         {
             string step = Current();
-            if (step == "skill_back") return true;
-            if (step != "skill_go" && step != "skill_info" && step != "skill_info_top" && step != "skill_buy" && step != "skill_buy_top") return false;
+            if (step != "skill_info" && step != "skill_info_top" && step != "skill_buy" && step != "skill_buy_top") return false;
             return skillId != CurrentSkillId();
         }
 
         public bool SkillHoverLocked()
         {
             string step = Current();
-            return step == "skill_info" || step == "skill_info_top" || step == "skill_buy" || step == "skill_buy_top" || step == "skill_back";
+            return step == "skill_info" || step == "skill_info_top" || step == "skill_buy" || step == "skill_buy_top";
         }
 
         public Transform OverlayRoot => root != null ? root.transform : null;
@@ -583,75 +601,106 @@ namespace TowerDefence.Core
         {
             MetaProgressionManager meta = MetaProgressionManager.Instance;
             if (meta == null) return null;
-            for (int i = 0; i < Required.Length; i++)
+
+            if (InMatch())
+                return MatchStep(meta);
+
+            MainMenuController current = Menu();
+            if (current == null) return null;
+
+            if (current.IsPanelOpen("shop") && !Done(meta, "shop_tell"))
+                return "shop_tell";
+            if (current.IsPanelOpen("skill"))
+                return FirstOpen(meta, SkillSteps);
+            if (current.IsPanelOpen("heroes") && !Done(meta, "heroes_tell"))
+                return "heroes_tell";
+            if (current.IsPanelOpen("compendium") && !Done(meta, "compendium_tell"))
+                return "compendium_tell";
+            if (current.IsPanelOpen("daily") && !Done(meta, "daily_tell"))
+                return "daily_tell";
+            if (current.IsPanelOpen("fortune") && !Done(meta, "fortune_tell"))
+                return "fortune_tell";
+
+            if (current.IsPanelOpen("side"))
             {
-                if (!meta.IsTutorialStepDone(Required[i])) return Required[i];
+                SideSelectionUI sideUi = FindAnyObjectByType<SideSelectionUI>();
+                if (sideUi != null && sideUi.IsLoadoutOpen())
+                    return FirstOpen(meta, LoadoutSteps);
+                if (!Done(meta, "side_pick"))
+                    return "side_pick";
+                return null;
             }
+
+            if (current.IsPanelOpen("level"))
+            {
+                string milestone = LevelMilestone(meta);
+                if (milestone != null) return milestone;
+                if (!Done(meta, "level_map"))
+                    return "level_map";
+                return null;
+            }
+
+            return null;
+        }
+
+        static bool Done(MetaProgressionManager meta, string stepId)
+        {
+            return meta != null && meta.IsTutorialStepDone(stepId);
+        }
+
+        static string FirstOpen(MetaProgressionManager meta, string[] steps)
+        {
+            for (int i = 0; i < steps.Length; i++)
+            {
+                if (!Done(meta, steps[i])) return steps[i];
+            }
+            return null;
+        }
+
+        string MatchStep(MetaProgressionManager meta)
+        {
+            if (Done(meta, "victory_match") || Done(meta, "tutorial_rest")) return null;
+            string open = FirstOpen(meta, MatchBeforeVictory);
+            if (open != null) return open;
+            if (GameManager.Instance == null || GameManager.Instance.GetCurrentState() != GameState.Victory)
+                return null;
+            return "victory_match";
+        }
+
+        string LevelMilestone(MetaProgressionManager meta)
+        {
+            if (!Done(meta, "map_next") && LevelClearedOn("Level10", 1)) return "map_next";
+            if (!Done(meta, "war_end") && LevelCleared("Level50")) return "war_end";
+            if (!Done(meta, "normal_end") && CampaignCleared(1)) return "normal_end";
+            if (!Done(meta, "hard_end") && CampaignCleared(2)) return "hard_end";
             return null;
         }
 
         public bool IsSideLocked(Side side)
         {
-            string step = Current();
-            if (step == "force_light" || step == "to_battle_1") return side == Side.Dark;
-            if (step == "force_dark" || step == "to_battle_2" || step == "hero_info"
-                || step == "unit_info" || step == "spell_info" || step == "start_dark")
-                return side == Side.Light;
             return false;
         }
 
         public bool LocksLevelBack()
         {
-            if (!Teaching()) return false;
-            switch (Current())
-            {
-                case "force_light":
-                case "to_battle_1":
-                case "sweep_1":
-                case "force_dark":
-                case "to_battle_2":
-                case "hero_info":
-                case "unit_info":
-                case "spell_info":
-                case "start_dark":
-                    return true;
-                default:
-                    return false;
-            }
+            return false;
         }
 
         public string ForcedMapLevel()
         {
-            switch (Current())
-            {
-                case "force_light":
-                case "to_battle_1":
-                case "sweep_1":
-                    return "Level1";
-                case "force_dark":
-                case "to_battle_2":
-                case "hero_info":
-                case "unit_info":
-                case "spell_info":
-                case "start_dark":
-                    return "Level2";
-                default:
-                    return null;
-            }
+            return null;
         }
 
         public bool LocksSideBack()
         {
-            return LocksLevelBack();
+            string step = Current();
+            return step == "side_pick" || step == "hero_info" || step == "unit_info" || step == "spell_info" || step == "start_dark";
         }
 
         public bool AllowsStartMatch()
         {
             switch (Current())
             {
-                case "force_light":
-                case "force_dark":
-                case "to_battle_2":
                 case "hero_info":
                 case "unit_info":
                 case "spell_info":
@@ -663,39 +712,12 @@ namespace TowerDefence.Core
 
         public bool MenuButtonAllowed(string key)
         {
-            if (!Teaching()) return true;
-            string step = Current();
-            if (IsBattleStep(step)) return false;
-            switch (key)
-            {
-                case "play":
-                    return step == "war_intro" || step == "force_light" || step == "to_battle_1"
-                        || step == "sweep_1" || step == "force_dark" || step == "to_battle_2" || step == "hero_info"
-                        || step == "unit_info" || step == "spell_info" || step == "start_dark";
-                case "skill":
-                    return step == "skill_go" || step == "skill_info" || step == "skill_info_top" || step == "skill_buy" || step == "skill_buy_top" || step == "skill_back";
-                case "fortune":
-                    return step == "fortune_go";
-                case "daily":
-                    return step == "daily_go";
-                case "compendium":
-                    return step == "compendium_go";
-                case "heroes":
-                    return step == "heroes_go";
-                case "quit":
-                    return false;
-                default:
-                    return true;
-            }
+            return true;
         }
 
         public bool LevelClosed(string levelId)
         {
-            if (levelId != "Level1" && levelId != "Level2") return false;
-            if (CampaignManager.Instance != null && CampaignManager.Instance.CurrentDifficultyLevel != 1)
-                return false;
-            MetaProgressionManager meta = MetaProgressionManager.Instance;
-            return meta != null && meta.IsTutorialStepDone("tutorial_rest");
+            return false;
         }
 
         public bool LocksPauseMenu()
@@ -705,20 +727,12 @@ namespace TowerDefence.Core
 
         public bool SweepAllowed(string levelId)
         {
-            return Current() == "sweep_1" && levelId == "Level1";
+            return false;
         }
 
         public bool LevelAllowed(string levelId)
         {
-            if (LevelClosed(levelId)) return false;
-            if (!Teaching()) return true;
-            string step = Current();
-            if (step == "sweep_1") return false;
-            if (step == "force_light" || step == "to_battle_1") return levelId == "Level1";
-            if (step == "force_dark" || step == "to_battle_2" || step == "hero_info"
-                || step == "unit_info" || step == "spell_info" || step == "start_dark")
-                return levelId == "Level2";
-            return false;
+            return !LevelClosed(levelId);
         }
 
         bool towerMenuShown;
@@ -731,6 +745,8 @@ namespace TowerDefence.Core
         bool forceRestart;
         bool forceMenuReturn;
         bool forceMapReturn;
+        string lessonLevelId;
+        Side lessonSide = Side.Light;
         bool heroMoveArmed;
         bool unitDropTopped;
         const float HeroSkillHealthRatio = 0.8f;
@@ -757,11 +773,10 @@ namespace TowerDefence.Core
 
         public bool LocksUnitTray()
         {
-            LevelData level = CampaignManager.Instance != null ? CampaignManager.Instance.GetCurrentLevel() : null;
-            if (level == null || level.levelID != "Level1") return false;
+            if (!InMatch() || !Teaching()) return false;
             MetaProgressionManager meta = MetaProgressionManager.Instance;
             if (meta == null) return false;
-            return meta.IsTutorialStepDone("to_battle_1") && !meta.IsTutorialStepDone("speed_info");
+            return !meta.IsTutorialStepDone("speed_info");
         }
 
         public bool WantsRestart()
@@ -807,13 +822,14 @@ namespace TowerDefence.Core
 
         public bool SettingsLocked()
         {
-            return Teaching();
+            return false;
         }
 
         bool Teaching()
         {
-            string step = Current();
-            return step != null && step != "map_next" && step != "war_end" && step != "normal_end" && step != "hard_end";
+            MetaProgressionManager meta = MetaProgressionManager.Instance;
+            if (meta == null) return false;
+            return !meta.IsTutorialStepDone("victory_match") && !meta.IsTutorialStepDone("tutorial_rest");
         }
 
         public bool HoldsUnitMarch()
@@ -825,29 +841,16 @@ namespace TowerDefence.Core
         public bool HoldsOpeningWave(int waveIndex)
         {
             if (waveIndex != 0) return false;
-            LevelData level = CampaignManager.Instance != null ? CampaignManager.Instance.GetCurrentLevel() : null;
-            if (level == null || level.levelID != "Level1") return false;
+            if (!InMatch() || !Teaching()) return false;
             MetaProgressionManager meta = MetaProgressionManager.Instance;
             if (meta == null) return false;
-            return meta.IsTutorialStepDone("to_battle_1") && !meta.IsTutorialStepDone("unit_drop");
+            return !meta.IsTutorialStepDone("unit_drop");
         }
 
         public void OnSideChosen(Side side)
         {
-            string levelId = null;
-            if (CampaignManager.Instance != null && CampaignManager.Instance.GetCurrentLevel() != null)
-                levelId = CampaignManager.Instance.GetCurrentLevel().levelID;
-
-            if (Current() == "force_light" && side == Side.Light && levelId == "Level1")
-            {
-                prepareArmy = true;
-                Complete("force_light");
-            }
-            else if (Current() == "force_dark" && side == Side.Dark && levelId == "Level2")
-            {
-                Complete("force_dark");
-                if (Current() == "to_battle_2") Complete("to_battle_2");
-            }
+            if (Current() == "side_pick")
+                Complete("side_pick");
         }
 
         public bool ConsumePreparedArmy()
@@ -859,46 +862,75 @@ namespace TowerDefence.Core
 
         public void OnMatchStarted()
         {
-            if (Current() == "to_battle_1") Complete("to_battle_1");
-            else if (Current() == "start_dark") Complete("start_dark");
+            RestartBattleLessons();
+            MetaProgressionManager meta = MetaProgressionManager.Instance;
+            if (meta != null && !meta.IsTutorialStepDone("match_lesson"))
+                meta.CompleteTutorialStep("match_lesson");
+            if (Current() == "start_dark") Complete("start_dark");
+            LevelData level = CampaignManager.Instance != null ? CampaignManager.Instance.GetCurrentLevel() : null;
+            lessonLevelId = level != null ? level.levelID : null;
+            lessonSide = SideController.Instance != null ? SideController.Instance.GetPlayerSide() : Side.Light;
         }
 
         public void OnPreparationBegan(int waveIndex)
         {
-            LevelData level = CampaignManager.Instance != null ? CampaignManager.Instance.GetCurrentLevel() : null;
-            if (level != null && level.levelID == "Level1" && waveIndex >= 2 && Current() == "tower_menu")
+            if (waveIndex == 0)
+                RestartBattleLessons();
+            if (waveIndex >= 2 && Current() == "tower_menu")
                 Complete("tower_menu");
+        }
+
+        void RestartBattleLessons()
+        {
+            MetaProgressionManager meta = MetaProgressionManager.Instance;
+            if (meta == null || !meta.RestartUnfinishedBattleLessons()) return;
+            towerMenuShown = false;
+            towerMenuPage = 0;
+            towerLessonClosed = false;
+            heroMoveArmed = false;
+            unitDropTopped = false;
+            heroUnitPage = 0;
+            waveInfoPage = 0;
+            bossSpellPage = 0;
+            spellLessonReady = false;
+            spellTopped = false;
+            heroInfoSeen = false;
+            visibleId = null;
+            ClearSpellLoan();
+        }
+
+        void ClearSpellLoan()
+        {
+            if (string.IsNullOrEmpty(LoanSpellId)) return;
+            LoanSpellId = null;
+            SpellSelectionUI bar = FindAnyObjectByType<SpellSelectionUI>();
+            if (bar != null) bar.PopulateSpells();
         }
 
         public void OnLevelResult(bool victory, string levelId)
         {
             if (!victory)
             {
-                if (Teaching() && (levelId == "Level1" || levelId == "Level2"))
+                if (Teaching())
                     forceRestart = true;
                 return;
             }
             forceRestart = false;
             if (levelId == "Level10" && NormalDifficulty() && !MapLessonDone())
                 forceMapReturn = true;
-            string[] flush = null;
-            if (levelId == "Level1") flush = Level1BeforeVictory;
-            else if (levelId == "Level2") flush = Level2BeforeVictory;
-            if (flush == null) return;
+            if (!Teaching()) return;
 
             int guard = 0;
-            while (guard++ < flush.Length)
+            while (guard++ < MatchBeforeVictory.Length)
             {
                 string pending = Current();
                 bool listed = false;
-                for (int i = 0; i < flush.Length; i++)
-                    if (flush[i] == pending) listed = true;
+                for (int i = 0; i < MatchBeforeVictory.Length; i++)
+                    if (MatchBeforeVictory[i] == pending) listed = true;
                 if (!listed) break;
                 Complete(pending);
             }
-
-            if (Teaching() && (levelId == "Level1" || levelId == "Level2"))
-                forceMenuReturn = true;
+            ClearSpellLoan();
         }
 
         void PresentMenuReturn()
@@ -943,7 +975,7 @@ namespace TowerDefence.Core
                     return;
                 }
                 LevelData spellLevel = CampaignManager.Instance != null ? CampaignManager.Instance.GetCurrentLevel() : null;
-                if (spellLevel != null && spellLevel.levelID == "Level2") return;
+                if (Teaching()) return;
                 OfferMoment(stepId);
                 return;
             }
@@ -983,11 +1015,12 @@ namespace TowerDefence.Core
             CompendiumUI book = FindAnyObjectByType<CompendiumUI>();
             if (book == null || book.FirstUnitName != unitName) return;
             compendiumPage = 1;
+            Complete("compendium_tell");
         }
 
         public bool BlocksCompendiumBack()
         {
-            return Current() == "compendium_tell" && compendiumPage < 1;
+            return false;
         }
 
         public void OnNextMap()
@@ -1003,8 +1036,6 @@ namespace TowerDefence.Core
 
         public void OnCompendiumBack()
         {
-            if (Current() == "compendium_tell" && compendiumPage >= 1)
-                Complete("compendium_tell");
         }
 
         public string TaughtDarkHeroId()
@@ -1026,6 +1057,7 @@ namespace TowerDefence.Core
             if (MetaProgressionManager.Instance != null && MetaProgressionManager.Instance.IsHeroUnlocked(heroId))
             {
                 heroShopPage = 2;
+                Complete("heroes_tell");
                 return;
             }
             EnsureDarkHeroAffordable();
@@ -1037,17 +1069,16 @@ namespace TowerDefence.Core
             if (Current() != "heroes_tell" || heroShopPage != 1) return;
             if (heroId != TaughtDarkHeroId()) return;
             heroShopPage = 2;
+            Complete("heroes_tell");
         }
 
         public bool BlocksHeroShopBack()
         {
-            return Current() == "heroes_tell" && heroShopPage < 2;
+            return false;
         }
 
         public void OnHeroShopBack()
         {
-            if (Current() == "heroes_tell" && heroShopPage >= 2)
-                Complete("heroes_tell");
         }
 
         void EnsureDarkHeroAffordable()
@@ -1093,36 +1124,22 @@ namespace TowerDefence.Core
 
         void SkipOwnedLessons(MetaProgressionManager meta)
         {
-            string step = Current();
-            if (step == "heroes_go" || step == "heroes_tell")
+            MainMenuController current = Menu();
+            if (current == null || !current.IsPanelOpen("skill") || !meta.OwnsActiveDarkSkill()) return;
+            if (Done(meta, "skill_info") || skillClosePending) return;
+            for (int i = 0; i < SkillSteps.Length; i++)
             {
-                if (TaughtDarkHeroId() != "Hero_Dark_Bone")
-                    meta.RevokeUnlockedHero("Hero_Dark_Bone");
-                if (step == "heroes_go" && AnyDarkHeroOwned())
-                {
-                    Complete("heroes_go");
-                    if (Current() == "heroes_tell") Complete("heroes_tell");
-                }
+                if (!Done(meta, SkillSteps[i]))
+                    meta.CompleteTutorialStep(SkillSteps[i]);
             }
-
-            step = Current();
-            if (step != "skill_go" && step != "skill_info" && step != "skill_buy"
-                && step != "skill_info_top" && step != "skill_buy_top" && step != "skill_back")
-                return;
-            if (!meta.OwnsActiveDarkSkill()) return;
-
-            string[] skillSteps = { "skill_go", "skill_info", "skill_buy", "skill_info_top", "skill_buy_top", "skill_back" };
-            for (int i = 0; i < skillSteps.Length && Current() == skillSteps[i]; i++)
-                Complete(skillSteps[i]);
         }
 
         void OfferMoment(string stepId)
         {
             MetaProgressionManager meta = MetaProgressionManager.Instance;
-            if (meta == null || meta.IsTutorialStepDone(stepId) || meta.IsTutorialStepDone("victory_2")) return;
+            if (meta == null || meta.IsTutorialStepDone(stepId)) return;
             LevelData level = CampaignManager.Instance != null ? CampaignManager.Instance.GetCurrentLevel() : null;
             if (level == null) return;
-            if (level.levelID != "Level1" && level.levelID != "Level2") return;
             pendingMoment = stepId;
         }
 
@@ -1133,7 +1150,7 @@ namespace TowerDefence.Core
             SkipOwnedLessons(meta);
 
             string step = Current();
-            if (step == "skill_go" || step == "skill_info" || step == "skill_info_top" || step == "skill_buy" || step == "skill_buy_top")
+            if (step == "skill_info" || step == "skill_info_top" || step == "skill_buy" || step == "skill_buy_top")
             {
                 ReleaseBottomSkillForLesson();
                 PrepareTargetSkill();
@@ -1168,6 +1185,7 @@ namespace TowerDefence.Core
         void PresentCurrent()
         {
             if (OfferExpertFinish()) return;
+            if (OfferMatchResume()) return;
             string step = Current();
             if (step == null)
             {
@@ -1176,22 +1194,13 @@ namespace TowerDefence.Core
                 return;
             }
 
-            if (IsBattleStep(step) && InMenu())
-            {
-                ShowCard("resume-" + step, "The fight was left unfinished. Return to the same road.", true, () => ResumeBattle(step));
-                ApplyPause(false);
-                return;
-            }
-
             switch (step)
             {
-                case "war_intro":
-                    ShowIfMenu(step, false);
+                case "level_map":
+                case "shop_tell":
+                    ShowIfMenu(step, true);
                     break;
-                case "force_light":
-                    ShowIfMenu(step, false);
-                    break;
-                case "to_battle_1":
+                case "side_pick":
                     ShowIfMenu(step, false);
                     break;
                 case "currency_gold":
@@ -1236,12 +1245,8 @@ namespace TowerDefence.Core
                 case "tower_menu":
                     ShowIfMatch(step, towerMenuShown, false);
                     break;
-                case "victory_1":
-                case "victory_2":
+                case "victory_match":
                     ShowIfHere(step, true);
-                    break;
-                case "skill_go":
-                    ShowUntilPanel(step, "skill", false);
                     break;
                 case "skill_info":
                 case "skill_info_top":
@@ -1250,14 +1255,6 @@ namespace TowerDefence.Core
                     CenterTargetSkill();
                     ShowIfMenu(step, false);
                     break;
-                case "skill_back":
-                    ShowIfMenu(step, false);
-                    break;
-                case "sweep_1":
-                case "force_dark":
-                    ShowIfMenu(step, false);
-                    break;
-                case "to_battle_2":
                 case "hero_info":
                 case "unit_info":
                 case "spell_info":
@@ -1298,36 +1295,19 @@ namespace TowerDefence.Core
                     PrepareBossSpell();
                     ShowIfMatch(step, false);
                     break;
-                case "fortune_go":
-                    ShowUntilPanel(step, "fortune", false);
-                    break;
                 case "fortune_tell":
                     PrepareFortuneLesson();
-                    ShowIfMenu(step, false);
-                    break;
-                case "daily_go":
-                    ShowUntilPanel(step, "daily", false);
+                    ShowIfMenu(step, FortuneAlreadyTaken());
                     break;
                 case "daily_tell":
                     PrepareDailyLesson();
-                    ShowIfMenu(step, false);
-                    break;
-                case "compendium_go":
-                    ShowUntilPanel(step, "compendium", false);
+                    ShowIfMenu(step, DailyAlreadyTaken());
                     break;
                 case "compendium_tell":
                     ShowIfMenu(step, false);
                     break;
-                case "heroes_go":
-                    ShowUntilPanel(step, "heroes", false);
-                    break;
                 case "heroes_tell":
-                    if (heroShopPage < 2 && DarkHeroAlreadyOwned())
-                        heroShopPage = 2;
                     ShowIfMenu(step, false);
-                    break;
-                case "tutorial_rest":
-                    ShowIfMenu(step, true);
                     break;
                 case "map_next":
                     if (OnLevelMap() && LevelClearedOn("Level10", 1))
@@ -1416,6 +1396,32 @@ namespace TowerDefence.Core
                 CloseTowerLesson();
             }
             Complete(step);
+            if (step == "victory_match")
+            {
+                MetaProgressionManager meta = MetaProgressionManager.Instance;
+                if (meta != null && !meta.IsTutorialStepDone("tutorial_rest"))
+                    meta.CompleteTutorialStep("tutorial_rest");
+            }
+        }
+
+        bool OfferMatchResume()
+        {
+            MetaProgressionManager meta = MetaProgressionManager.Instance;
+            if (meta == null || !OnRootMenu() || InMatch()) return false;
+            if (!meta.IsTutorialStepDone("match_lesson") || !Teaching()) return false;
+            ShowCard("resume-match", "The fight was left unfinished. Return to the same road.", true, ResumeBattle);
+            ApplyPause(false);
+            return true;
+        }
+
+        bool DailyAlreadyTaken()
+        {
+            return dailyClosePending;
+        }
+
+        bool FortuneAlreadyTaken()
+        {
+            return false;
         }
 
         void CloseTowerLesson()
@@ -1426,16 +1432,18 @@ namespace TowerDefence.Core
                 TowerPlacementManager.Instance.CloseAllTowerUI();
         }
 
-        void ResumeBattle(string step)
+        void ResumeBattle()
         {
-            string levelId = step == "wave_info" || step == "hero_unit_info" || step == "skip_dark" || step == "boss_intro" || step == "boss_spell" ? "Level2" : "Level1";
             CampaignManager campaign = CampaignManager.Instance;
             if (campaign == null) return;
-            LevelData level = campaign.FindLevel(levelId);
+            string levelId = lessonLevelId;
+            if (string.IsNullOrEmpty(levelId) && campaign.GetCurrentLevel() != null)
+                levelId = campaign.GetCurrentLevel().levelID;
+            LevelData level = string.IsNullOrEmpty(levelId) ? null : campaign.FindLevel(levelId);
             if (level == null) return;
             campaign.SelectLevel(level);
             if (SideController.Instance != null)
-                SideController.Instance.SetPlayerSide(levelId == "Level1" ? Side.Light : Side.Dark);
+                SideController.Instance.SetPlayerSide(lessonSide);
             Hide();
             campaign.LoadSelectedLevel();
         }
@@ -1456,7 +1464,9 @@ namespace TowerDefence.Core
 
         bool InMatch()
         {
-            return !InMenu() && PhaseManager.Instance != null;
+            return !InMenu()
+                && PhaseManager.Instance != null
+                && PhaseManager.Instance.IsMatchLive;
         }
 
         MainMenuController Menu()
@@ -1490,7 +1500,8 @@ namespace TowerDefence.Core
         bool OnRootMenu()
         {
             MainMenuController current = Menu();
-            return current != null && current.IsRootMenu();
+            if (current == null || !current.IsRootMenu()) return false;
+            return !current.IsPanelOpen("shop") && !current.IsPanelOpen("daily") && !current.IsPanelOpen("fortune");
         }
 
         bool OfferExpertFinish()
@@ -1521,9 +1532,9 @@ namespace TowerDefence.Core
                 case "tower_menu":
                 case "wave_info":
                 case "hero_unit_info":
-                case "skip_dark":
                 case "boss_intro":
                 case "boss_spell":
+                case "victory_match":
                     return true;
                 default:
                     return false;
@@ -1602,30 +1613,10 @@ namespace TowerDefence.Core
                 return;
             }
 
-            string step = Current();
             routedThisLoad = true;
-            if (step == "force_light")
-            {
+            MetaProgressionManager meta = MetaProgressionManager.Instance;
+            if (meta != null && !meta.IsTutorialStepDone("map_next") && LevelClearedOn("Level10", 1))
                 current.ShowLevelSelect();
-                return;
-            }
-            if (step == "to_battle_1")
-            {
-                OpenForcedSide("Level1", Side.Light);
-                return;
-            }
-            if (step == "sweep_1" || step == "force_dark")
-            {
-                current.ShowLevelSelect();
-                return;
-            }
-            if (step == "map_next" && LevelClearedOn("Level10", 1))
-            {
-                current.ShowLevelSelect();
-                return;
-            }
-            if (step == "hero_info" || step == "unit_info" || step == "spell_info" || step == "start_dark")
-                OpenForcedSide("Level2", Side.Dark);
         }
 
         void OpenForcedSide(string levelId, Side side)
@@ -1797,18 +1788,7 @@ namespace TowerDefence.Core
 
         static bool IsMenuButtonStep(string step)
         {
-            switch (step)
-            {
-                case "war_intro":
-                case "skill_go":
-                case "heroes_go":
-                case "compendium_go":
-                case "fortune_go":
-                case "daily_go":
-                    return true;
-                default:
-                    return false;
-            }
+            return false;
         }
 
         int TapCueCount()
@@ -1992,14 +1972,8 @@ namespace TowerDefence.Core
             if (step == "compendium_tell")
             {
                 CompendiumUI book = FindAnyObjectByType<CompendiumUI>();
-                if (book == null) return holes;
-                if (compendiumPage <= 0)
-                {
-                    if (book.FirstUnitTarget != null && ScreenRect(book.FirstUnitTarget, out Rect unitHole, 0.32f))
-                        holes.Add(unitHole);
-                }
-                else if (Cluster(book.BackTarget, 4f, out Rect backHole))
-                    holes.Add(backHole);
+                if (book != null && book.FirstUnitTarget != null && ScreenRect(book.FirstUnitTarget, out Rect unitHole, 0.32f))
+                    holes.Add(unitHole);
                 return holes;
             }
             if (step == "heroes_tell")
@@ -2009,8 +1983,7 @@ namespace TowerDefence.Core
                 if (shop != null)
                 {
                     if (heroShopPage <= 0) shopTarget = shop.DarkHeroTarget(TaughtDarkHeroId());
-                    else if (heroShopPage == 1) shopTarget = shop.BuyTarget;
-                    else shopTarget = shop.BackTarget;
+                    else shopTarget = shop.BuyTarget;
                 }
                 if (Cluster(shopTarget, 8f, out Rect shopHole)) holes.Add(shopHole);
                 return holes;
@@ -2081,7 +2054,7 @@ namespace TowerDefence.Core
                 AddPath(holes);
                 return holes;
             }
-            if (step == "skip_wave" || step == "skip_dark")
+            if (step == "skip_wave")
             {
                 if (hud != null && Cluster(hud.SkipTarget, 8f, out Rect skip))
                     holes.Add(skip);
@@ -2108,28 +2081,19 @@ namespace TowerDefence.Core
             }
 
             RectTransform target = FocusTarget();
-            if (step == "sweep_1")
+            if (step == "level_map")
             {
-                LevelSelectionUI sweepLevels = FindAnyObjectByType<LevelSelectionUI>();
-                MainMenuController sweepMenu = Menu();
-                RectTransform sweep = sweepMenu != null && sweepMenu.IsPanelOpen("level") && sweepLevels != null
-                    ? sweepLevels.FindSweepTarget("Level1")
-                    : null;
-                if (sweep != null && Cluster(sweep, 8f, out Rect sweepHole))
-                    holes.Add(sweepHole);
-                else
-                {
-                    RectTransform play = sweepMenu != null ? sweepMenu.ButtonTarget("play") : null;
-                    if (play != null && ScreenRect(play, out Rect playHole, 0.08f))
-                        holes.Add(playHole);
-                }
+                LevelSelectionUI mapLevels = FindAnyObjectByType<LevelSelectionUI>();
+                RectTransform openLevel = mapLevels != null ? mapLevels.FindFirstOpenLevelTarget() : null;
+                if (openLevel != null && ScreenRect(openLevel, out Rect levelHole, 0.08f))
+                    holes.Add(levelHole);
                 return holes;
             }
-            if (step == "skill_back")
+            if (step == "side_pick")
             {
-                SkillTreeUI backTree = FindAnyObjectByType<SkillTreeUI>();
-                if (backTree != null && Cluster(backTree.BackTarget, 6f, out Rect backHole))
-                    holes.Add(backHole);
+                SideSelectionUI pick = FindAnyObjectByType<SideSelectionUI>();
+                if (pick != null && Cluster(pick.LightTarget, 8f, out Rect lightHole)) holes.Add(lightHole);
+                if (pick != null && Cluster(pick.DarkTarget, 8f, out Rect darkHole)) holes.Add(darkHole);
                 return holes;
             }
             if (step == "skill_info" || step == "skill_info_top" || step == "skill_buy" || step == "skill_buy_top")
@@ -2656,34 +2620,15 @@ namespace TowerDefence.Core
             LevelSelectionUI levels = FindAnyObjectByType<LevelSelectionUI>();
             switch (step)
             {
-                case "war_intro":
-                    return current != null ? current.ButtonTarget("play") : null;
-                case "force_light":
-                    if (current != null && current.IsPanelOpen("side") && side != null) return side.LightTarget;
-                    if (current != null && current.IsPanelOpen("level") && levels != null) return levels.FindLevelTarget("Level1");
-                    return current != null ? current.ButtonTarget("play") : null;
-                case "to_battle_1":
-                    if (side != null && side.StartTarget != null && side.StartTarget.gameObject.activeInHierarchy)
-                        return side.StartTarget;
+                case "level_map":
+                    return levels != null ? levels.FindFirstOpenLevelTarget() : null;
+                case "side_pick":
                     return side != null ? side.LightTarget : null;
-                case "skill_go":
-                    return current != null ? current.ButtonTarget("skill") : null;
                 case "skill_info":
                 case "skill_info_top":
                 case "skill_buy":
                 case "skill_buy_top":
                     return SkillFocus();
-                case "skill_back":
-                    SkillTreeUI skillTree = FindAnyObjectByType<SkillTreeUI>();
-                    return skillTree != null ? skillTree.BackTarget : null;
-                case "sweep_1":
-                    if (current != null && current.IsPanelOpen("level") && levels != null)
-                        return levels.FindSweepTarget("Level1");
-                    return current != null ? current.ButtonTarget("play") : null;
-                case "force_dark":
-                    if (current != null && current.IsPanelOpen("side") && side != null) return side.DarkTarget;
-                    if (current != null && current.IsPanelOpen("level") && levels != null) return levels.FindLevelTarget("Level2");
-                    return current != null ? current.ButtonTarget("play") : null;
                 case "hero_info":
                     if (side == null) return null;
                     return side.FindLoadoutItem("hero", TaughtHeroId) ?? side.HeroTarget;
@@ -2705,24 +2650,12 @@ namespace TowerDefence.Core
                     if (heroUnitPage <= 0 || !heroInfoSeen)
                         return FirstBattleHero();
                     return FirstBattleUnit();
-                case "skip_dark":
-                    return hud != null ? hud.SkipTarget : null;
                 case "daily_tell":
                     DailyRewardUI daily = FindAnyObjectByType<DailyRewardUI>();
-                    if (daily == null) return null;
-                    return dailyClosePending ? daily.CloseTarget : daily.ClaimTarget;
+                    return daily != null ? daily.ClaimTarget : null;
                 case "fortune_tell":
                     FortuneWheelUI wheel = FindAnyObjectByType<FortuneWheelUI>();
-                    if (wheel == null) return null;
-                    return fortuneClosePending ? wheel.CloseTarget : wheel.SpinTarget;
-                case "fortune_go":
-                    return current != null ? current.ButtonTarget("fortune") : null;
-                case "daily_go":
-                    return current != null ? current.ButtonTarget("daily") : null;
-                case "compendium_go":
-                    return current != null ? current.ButtonTarget("compendium") : null;
-                case "heroes_go":
-                    return current != null ? current.ButtonTarget("heroes") : null;
+                    return wheel != null ? wheel.SpinTarget : null;
                 case "map_next":
                     return levels != null ? levels.RightArrowTarget : null;
                 case "normal_end":
@@ -2793,7 +2726,7 @@ namespace TowerDefence.Core
         {
             if (bottomSkillReleased) return;
             string step = Current();
-            if (step != "skill_go" && step != "skill_info" && step != "skill_buy") return;
+            if (step != "skill_info" && step != "skill_buy") return;
             bottomSkillReleased = true;
             MetaProgressionManager meta = MetaProgressionManager.Instance;
             if (meta == null || !meta.IsSkillUnlocked(TargetSkillId)) return;
@@ -3188,10 +3121,6 @@ namespace TowerDefence.Core
                 return "Double-tap Dark Initiation. See what it is first.";
             if (step == "skill_info_top")
                 return "Double-tap Shadow Freeze. See what it is first.";
-            if (step == "skill_back")
-                return "Go back. Out to the menu.";
-            if (step == "sweep_1")
-                return "You can skip Level 1. Tap auto-complete.";
             if (step == "skill_buy" || step == "skill_buy_top")
                 return SkillBuyText(step);
             if (step == "place_tower" || step == "place_tower_2")
@@ -3221,10 +3150,14 @@ namespace TowerDefence.Core
         {
             switch (step)
             {
-                case "war_intro": return "Two armies are fighting. Light marches with the living, Dark with the dead. When you're ready, hit Play.";
-                case "force_light": return "Open Green Glade. You'll hold this first fight with Light. Choose them.";
-                case "to_battle_1": return "Your army is ready. Go on, start the fight.";
-                case "currency_gold": return "The number up top is your gold. You build towers with it. If you can't afford one, the cost turns red.";
+                case "level_map": return "These roads are the fights. Tap one and choose it.";
+                case "side_pick": return "Light and Dark are the two armies. Choose one.";
+                case "shop_tell": return "Karma and crystals are sold here. Bundles sit above the packs.";
+                case "start_dark": return "Your army is ready. Start the fight.";
+                case "currency_gold":
+                    return SideController.Instance != null && SideController.Instance.GetPlayerSide() == Side.Dark
+                        ? "The number up top is your souls. You build towers with it. If you can't afford one, the cost turns red."
+                        : "The number up top is your gold. You build towers with it. If you can't afford one, the cost turns red.";
                 case "place_tower": return "Tap that stone ring. We'll put your towers there.";
                 case "the_road": return "This road is yours. The enemy walks it, and it ends at your gate. Your tower fires down this road.";
                 case "lives": return "The castle on the left is your gate. The heart up top, 20/20, is your life. If an enemy reaches the castle, you lose life.";
@@ -3239,20 +3172,14 @@ namespace TowerDefence.Core
                         : "Tap the hero. You need to select them first.";
                 case "hero_skill": return "Your hero is low on life. Tap the ability button and let them recover.";
                 case "tower_menu": return "Tap the tower you built. Its menu opens.";
-                case "victory_1": return "The gate held. This fight belongs to Light. With the power you earned, you'll take a skill.";
-                case "skill_go": return "You still have power from the fight. Open the skill tree.";
+                case "victory_match": return "The gate held. The road is yours.";
                 case "skill_info": return "Double-tap Dark Initiation. See what it is first.";
                 case "skill_buy": return "Tap Dark Initiation once. You'll buy it from the big window.";
                 case "skill_info_top": return "Double-tap Shadow Freeze. See what it is first.";
                 case "skill_buy_top": return "Tap Shadow Freeze up and to the right once. You'll buy it from the big window.";
-                case "skill_back": return "Go back. Out to the menu.";
-                case "sweep_1": return "You can skip Level 1. Tap auto-complete.";
-                case "force_dark": return "Open Whispering Woods. This time choose Dark. You'll see the same fight from their side.";
-                case "to_battle_2": return "This time you'll build the squad yourself. Look at the hero first.";
                 case "hero_info": return "Double-tap a hero. Read who they are. Then pick up to two.";
                 case "unit_info": return "Double-tap a soldier. Then pick four soldiers and a boss. The road is theirs.";
                 case "spell_info": return "Double-tap a spell. Take all three if you want. You can leave them empty too.";
-                case "start_dark": return "Dark is ready. Start the second fight.";
                 case "wave_info":
                     if (waveInfoPage > 0)
                     {
@@ -3268,22 +3195,12 @@ namespace TowerDefence.Core
                 case "skip_dark": return "Hit Skip. Start the march.";
                 case "boss_intro": return "This is a boss. They're the only one in the last wave.";
                 case "boss_spell": return bossSpellPage > 0 ? "Tap the enemy and drop the spell there." : "Select your spell.";
-                case "victory_2": return "You've seen both sides and held both gates. From here, you choose the side.";
-                case "fortune_go": return "A fight isn't only the gate. Open the wheel.";
-                case "fortune_tell": return fortuneClosePending ? "All right, close it." : "Spin the wheel and let your reward come.";
-                case "daily_go": return "You get one each day. Open the daily reward.";
-                case "daily_tell": return dailyClosePending ? "All right, close it." : "Take today's reward.";
-                case "compendium_go": return "You should know both armies. Open the compendium.";
-                case "compendium_tell":
-                    return compendiumPage <= 0
-                        ? "Tap that first soldier. See who they are."
-                        : "Hit Back and return to the menu.";
-                case "heroes_go": return "Open the hero shop. The new ones are waiting there.";
+                case "fortune_tell": return "Spin the wheel and let your reward come.";
+                case "daily_tell": return dailyClosePending ? "Today's reward is already taken." : "Take today's reward.";
+                case "compendium_tell": return "Tap that first soldier. See who they are.";
                 case "heroes_tell":
                     if (heroShopPage <= 0) return "Tap the first Dark hero on the list.";
-                    if (heroShopPage == 1) return "Buy them and let them join your army.";
-                    return "Hit Back and return to the menu.";
-                case "tutorial_rest": return "You've learned. The roads are yours now. We'll talk again when a fight ends.";
+                    return "Buy them and let them join your army.";
                 case "map_next": return "This map is done. Hit the right arrow. The next map is there.";
                 case "war_end": return "The last road fell too. You held both sides. The gates are yours.";
                 case "normal_end": return "The Normal roads are done. Hard is next. Choose it.";

@@ -33,8 +33,13 @@ namespace TowerDefence.UI
 
             if (MetaProgressionManager.Instance == null) return;
 
-            List<string> equippedIDs = MetaProgressionManager.Instance.GetEquippedSpellIDs();
-            if (equippedIDs == null || equippedIDs.Count == 0) return;
+            List<string> equippedIDs = MetaProgressionManager.Instance.GetEquippedSpellIDs() != null
+                ? new List<string>(MetaProgressionManager.Instance.GetEquippedSpellIDs())
+                : new List<string>();
+            string loan = TutorialDirector.Instance != null ? TutorialDirector.Instance.LoanSpellId : null;
+            if (!string.IsNullOrEmpty(loan) && !equippedIDs.Contains(loan))
+                equippedIDs.Add(loan);
+            if (equippedIDs.Count == 0) return;
 
             // Tum buyuleri topla: Inspector listesi + Resources'tan dinamik yukleme
             Dictionary<string, SpellData> allSpellsMap = new Dictionary<string, SpellData>();

@@ -170,7 +170,7 @@ namespace TowerDefence.UI
             string targetId = lesson ? tutorial.TaughtDarkHeroId() : null;
 
             if (backButton != null)
-                backButton.interactable = !lesson || page >= 2;
+                backButton.interactable = true;
 
             foreach (HeroShopItemUI item in spawnedItems)
             {

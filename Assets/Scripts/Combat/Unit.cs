@@ -571,7 +571,12 @@ namespace TowerDefence.Combat
                         hasTarget = true;
                     }
 
-                    if (hasTarget)
+                    if (hasTarget && BlockedByUnitAhead())
+                    {
+                        HandleRotation(currentMoveTarget);
+                        if (animator != null) animator.SetBool("IsMoving", false);
+                    }
+                    else if (hasTarget)
                     {
                         MoveTowardsTarget(currentMoveTarget);
                         HandleRotation(currentMoveTarget);
@@ -1582,14 +1587,34 @@ namespace TowerDefence.Combat
                     bool bMarch = b.IsPathMarching();
                     if (aMarch || bMarch)
                     {
-                        Vector3 right = aMarch ? a.PathLateralAxis() : b.PathLateralAxis();
+                        Unit guide = aMarch ? a : b;
+                        Vector3 right = guide.PathLateralAxis();
+                        Vector3 forward = guide.PathForwardAxis();
                         if (right.sqrMagnitude < 0.01f && bMarch)
-                            right = b.PathLateralAxis();
-                        if (right.sqrMagnitude > 0.01f)
                         {
-                            float along = Vector3.Dot(away, right);
-                            float sign = Mathf.Abs(along) > 0.2f
-                                ? Mathf.Sign(along)
+                            right = b.PathLateralAxis();
+                            forward = b.PathForwardAxis();
+                        }
+                        if (right.sqrMagnitude > 0.01f && forward.sqrMagnitude > 0.01f)
+                        {
+                            float alongPath = Vector3.Dot(away, forward);
+                            float across = Vector3.Dot(away, right);
+                            if (Mathf.Abs(alongPath) >= Mathf.Abs(across))
+                            {
+                                float aAlong = Vector3.Dot(aPos, forward);
+                                float bAlong = Vector3.Dot(bPos, forward);
+                                bool aBehind = aAlong < bAlong || (Mathf.Abs(aAlong - bAlong) <= 0.02f && a.GetInstanceID() > b.GetInstanceID());
+                                float gap = minDist - dist;
+                                Vector3 back = -forward * gap;
+                                if (aBehind)
+                                    separationPush[i] += aMarch ? back : -away * half;
+                                else
+                                    separationPush[j] += bMarch ? back : away * half;
+                                continue;
+                            }
+
+                            float sign = Mathf.Abs(across) > 0.2f
+                                ? Mathf.Sign(across)
                                 : (a.GetInstanceID() < b.GetInstanceID() ? -1f : 1f);
                             Vector3 lateral = right * (sign * half);
                             separationPush[i] += aMarch ? -lateral : -away * half;
@@ -1680,6 +1705,46 @@ namespace TowerDefence.Combat
             return false;
         }
 
+        bool BlockedByUnitAhead()
+        {
+            if (!IsPathMarching()) return false;
+            Vector3 forward = PathForwardAxis();
+            Vector3 right = PathLateralAxis();
+            if (forward.sqrMagnitude < 0.01f || right.sqrMagnitude < 0.01f) return false;
+
+            const float minDist = BodyRadius * 2f;
+            Vector3 pos = transform.position;
+            for (int i = 0; i < AllUnits.Count; i++)
+            {
+                Unit other = AllUnits[i];
+                if (other == null || other == this || other.isDead) continue;
+                if (other.GetSide() != GetSide()) continue;
+                if (other.CurrentPath != currentPath) continue;
+
+                Vector3 delta = other.transform.position - pos;
+                delta.y = 0f;
+                float dist = delta.magnitude;
+                if (dist >= minDist) continue;
+
+                float along = Vector3.Dot(delta, forward);
+                float across = Mathf.Abs(Vector3.Dot(delta, right));
+                if (along > 0.05f && along >= across)
+                    return true;
+                if (Mathf.Abs(along) <= 0.05f && across <= 0.05f && BehindOnTie(other))
+                    return true;
+            }
+            return false;
+        }
+
+        bool BehindOnTie(Unit other)
+        {
+            float mine = GetPathProgress01();
+            float theirs = other.GetPathProgress01();
+            if (mine < theirs - 0.001f) return true;
+            if (mine > theirs + 0.001f) return false;
+            return GetInstanceID() > other.GetInstanceID();
+        }
+
         bool IsPathMarching()
         {
             if (isDead || isAttacking || IsStunned() || isBlocked) return false;
@@ -1712,13 +1777,26 @@ namespace TowerDefence.Combat
             return Vector3.Cross(Vector3.up, pathDirection.normalized);
         }
 
+        Vector3 PathForwardAxis()
+        {
+            Vector3 lateral = PathLateralAxis();
+            if (lateral.sqrMagnitude < 0.0001f) return Vector3.zero;
+            return Vector3.Cross(lateral, Vector3.up);
+        }
+
         void ApplyBodySeparation(Vector3 delta, float cap)
         {
             if (IsPathMarching())
             {
-                Vector3 axis = PathLateralAxis();
-                if (axis.sqrMagnitude < 0.01f) return;
-                delta = axis * Vector3.Dot(delta, axis);
+                Vector3 lateral = PathLateralAxis();
+                Vector3 forward = PathForwardAxis();
+                if (lateral.sqrMagnitude < 0.01f && forward.sqrMagnitude < 0.01f) return;
+                Vector3 kept = Vector3.zero;
+                if (lateral.sqrMagnitude >= 0.01f)
+                    kept += lateral * Vector3.Dot(delta, lateral);
+                if (forward.sqrMagnitude >= 0.01f)
+                    kept += forward * Vector3.Dot(delta, forward);
+                delta = kept;
             }
 
             float mag = delta.magnitude;

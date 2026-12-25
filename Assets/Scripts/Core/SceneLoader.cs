@@ -32,6 +32,7 @@ namespace TowerDefence.Core
         [SerializeField] private float spinnerSpeed = 200f;
 
         private bool isLoading = false;
+        public bool IsLoading => isLoading;
 
         private static readonly string[] fallbackTips = new string[]
         {

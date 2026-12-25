@@ -262,13 +262,7 @@ namespace TowerDefence.Grid
                     AudioManager.Instance.PlaySFX(buildSFX);
 
                 if (TutorialDirector.Instance != null)
-                {
-                    string levelId = CampaignManager.Instance != null && CampaignManager.Instance.GetCurrentLevel() != null
-                        ? CampaignManager.Instance.GetCurrentLevel().levelID
-                        : null;
-                    if (levelId == "Level2") TutorialDirector.Instance.Notify("place_tower_2");
-                    else TutorialDirector.Instance.Notify("place_tower");
-                }
+                    TutorialDirector.Instance.Notify("place_tower");
 
                 CloseSelection();
             }

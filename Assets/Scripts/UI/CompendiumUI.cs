@@ -26,12 +26,17 @@ namespace TowerDefence.UI
         [SerializeField] private TextMeshProUGUI detailStats;
         [SerializeField] private TextMeshProUGUI detailLore;
         [SerializeField] private Button backButton;
+        [SerializeField] private Button lightButton;
+        [SerializeField] private Button darkButton;
 
         public RectTransform FirstUnitTarget => firstUnit;
         public string FirstUnitName { get; private set; }
         public RectTransform BackTarget => backButton != null ? backButton.transform as RectTransform : null;
 
         RectTransform firstUnit;
+        Side shownSide = Side.Light;
+        ScrollRect unitScroll;
+        bool started;
 
         [Header("Audio")]
         [SerializeField] private AudioClip pageSFX;
@@ -57,9 +62,17 @@ namespace TowerDefence.UI
                 });
             }
             
+            BindSideButtons();
             EnsureGridLayout();
-            PopulateCompendium();
+            ShowSide(Side.Light);
+            started = true;
             if (detailPanel != null) detailPanel.SetActive(false);
+        }
+
+        private void OnEnable()
+        {
+            if (!started) return;
+            ShowSide(shownSide);
         }
 
         private void LateUpdate()
@@ -68,7 +81,9 @@ namespace TowerDefence.UI
             bool lesson = tutorial != null && tutorial.Current() == "compendium_tell";
             int page = lesson ? tutorial.CompendiumPage : -1;
             if (backButton != null)
-                backButton.interactable = !lesson || page >= 1;
+                backButton.interactable = true;
+            if (lightButton != null) lightButton.interactable = !lesson;
+            if (darkButton != null) darkButton.interactable = !lesson;
 
             RectTransform contentParent = GetContentParent();
             if (contentParent == null) return;
@@ -112,24 +127,82 @@ namespace TowerDefence.UI
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         }
 
+        private void BindSideButtons()
+        {
+            if (lightButton == null)
+                lightButton = transform.Find("LightButton")?.GetComponent<Button>();
+            if (darkButton == null)
+                darkButton = transform.Find("DarkButton")?.GetComponent<Button>();
+
+            if (lightButton != null)
+            {
+                lightButton.onClick.RemoveAllListeners();
+                lightButton.onClick.AddListener(() => ShowSide(Side.Light));
+                SetButtonLabel(lightButton, "LIGHT");
+            }
+            if (darkButton != null)
+            {
+                darkButton.onClick.RemoveAllListeners();
+                darkButton.onClick.AddListener(() => ShowSide(Side.Dark));
+                SetButtonLabel(darkButton, "DARK");
+            }
+
+            if (unitScroll == null)
+                unitScroll = GetComponentInChildren<ScrollRect>(true);
+        }
+
+        private static void SetButtonLabel(Button button, string english)
+        {
+            if (button == null) return;
+            TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (label != null) label.text = GameLoc.T(english);
+        }
+
+        private void ShowSide(Side side)
+        {
+            shownSide = side;
+            if (detailPanel != null) detailPanel.SetActive(false);
+            PopulateCompendium();
+            RefreshSideButtons();
+            if (unitScroll != null) unitScroll.verticalNormalizedPosition = 1f;
+        }
+
+        private void RefreshSideButtons()
+        {
+            SetSideButtonState(lightButton, shownSide == Side.Light);
+            SetSideButtonState(darkButton, shownSide == Side.Dark);
+        }
+
+        private static void SetSideButtonState(Button button, bool selected)
+        {
+            if (button == null) return;
+            Image image = button.targetGraphic as Image;
+            if (image == null) image = button.GetComponent<Image>();
+            if (image != null)
+                image.color = selected ? Color.white : new Color(0.62f, 0.62f, 0.62f, 1f);
+        }
+
         private void PopulateCompendium()
         {
             RectTransform contentParent = GetContentParent();
             if (contentParent == null) return;
 
-            // Clear existing
-            foreach (Transform t in contentParent) Destroy(t.gameObject);
+            for (int i = contentParent.childCount - 1; i >= 0; i--)
+            {
+                Transform child = contentParent.GetChild(i);
+                child.SetParent(null, false);
+                Destroy(child.gameObject);
+            }
 
             HashSet<string> seen = new HashSet<string>();
             firstUnit = null;
             FirstUnitName = null;
 
-            // 1. Use serialized allUnits if available
             if (allUnits != null && allUnits.Count > 0)
             {
                 foreach (UnitData data in allUnits)
                 {
-                    if (data == null) continue;
+                    if (data == null || data.side != shownSide) continue;
                     if (!seen.Add(data.unitName)) continue;
                     CreateItem(data, contentParent);
                 }
@@ -137,12 +210,11 @@ namespace TowerDefence.UI
             }
 
 #if UNITY_EDITOR
-            // Editor fallback in case serialized list is empty
             string[] unitGuids = UnityEditor.AssetDatabase.FindAssets("t:UnitData", new string[] { "Assets/Data/Units" });
             foreach (string guid in unitGuids)
             {
                 UnitData data = UnityEditor.AssetDatabase.LoadAssetAtPath<UnitData>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
-                if (data == null) continue;
+                if (data == null || data.side != shownSide) continue;
                 if (!seen.Add(data.unitName)) continue;
                 CreateItem(data, contentParent);
             }
